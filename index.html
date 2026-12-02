@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Management - Guest Management</title>
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+
+    <!-- Overlay for mobile sidebar navigation -->
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+    <div class="app-layout">
+        
+        <!-- Navigation Sidebar -->
+        <aside class="sidebar" id="appSidebar" aria-label="Main Navigation">
+            <div class="sidebar-header" style="display: flex; align-items: center; gap: 12px; padding: 16px 20px;">
+                <!-- SIDEBAR PROFILE AVATAR CONTAINER -->
+                <label for="userProfileFileInput" class="user-avatar-wrapper" title="I-click para palitan ang profile picture" style="width: 38px; height: 38px; border-radius: 50%; overflow: hidden; position: relative; cursor: pointer; flex-shrink: 0; border: 2px solid var(--accent-color, #4f46e5);">
+                    <img id="sidebarProfileImg" src="" alt="Sidebar Admin Profile" class="user-avatar-img hidden" style="width: 100%; height: 100%; object-fit: cover;" />
+                    <div id="sidebarAvatarPlaceholder" class="user-avatar-placeholder" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-weight: bold; background: var(--bg-surface-2, #334155); color: #fff;">A</div>
+                </label>
+                <div>
+                    <h2 style="margin: 0; font-size: 1.1rem; font-weight: 700;">Events Management</h2>
+                    <small id="sidebarUserNameDisplay" style="font-size: 0.75rem; opacity: 0.8; display: block;">Admin User</small>
+                </div>
+            </div>
+
+            <nav class="sidebar-section">
+                <span class="sidebar-label" id="navLabel">NAVIGATION</span>
+                <div class="sidebar-menu" role="group" aria-labelledby="navLabel">
+                    <button type="button" id="btnNavDashboard" class="sidebar-nav-btn active">
+                        <i class="fa-solid fa-chart-pie"></i> Main Dashboard
+                    </button>
+                    <button type="button" id="btnNavTables" class="sidebar-nav-btn">
+                        <i class="fa-solid fa-chair"></i> Seating Capacity Overview
+                    </button>
+                    <button type="button" id="btnNavLogs" class="sidebar-nav-btn admin-only">
+                        <i class="fa-solid fa-clipboard-list"></i> Activity Logs
+                    </button>
+                    <button type="button" id="btnNavUsers" class="sidebar-nav-btn admin-only">
+                        <i class="fa-solid fa-user-plus"></i> Employee Accounts
+                    </button>
+                </div>
+            </nav>
+
+            <!-- IMPORT FILE (Admin Only) -->
+            <div class="sidebar-section admin-only">
+                <label for="excelFile" class="sidebar-label">IMPORT FILE</label>
+                <div id="drop-zone" class="drop-zone">
+                    <div id="dropZonePrompt" class="drop-zone-prompt">
+                        <div class="upload-placeholder">
+                            <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                            <p>Add a File or <label for="excelFile" class="file-label">browse</label></p>
+                        </div>
+                    </div>
+                    <input type="file" id="excelFile" accept=".xlsx, .xls, .csv" class="file-input" multiple hidden />
+                </div>
+            </div>
+
+            <!-- RECENTLY OPENED FILES (Admin Only) -->
+            <div class="sidebar-section admin-only">
+                <span class="sidebar-label" id="recentFilesLabel">RECENTLY OPENED FILES</span>
+                <div id="recentFilesContainer" class="recent-files-container" aria-labelledby="recentFilesLabel">
+                    <p class="empty-state">No recent files</p>
+                </div>
+            </div>
+
+            <!-- LOGOUT BUTTON -->
+            <div class="sidebar-section" style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                <button type="button" id="btnLogout" class="sidebar-nav-btn" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content View -->
+        <main class="main-content">
+            
+            <header class="header">
+                <div class="header-container">
+                    <div class="header-title-group">
+                        <button type="button" id="btnToggleSidebar" class="mobile-sidebar-toggle" aria-label="Toggle Navigation Sidebar" aria-controls="appSidebar" aria-expanded="false">
+                            <i class="fa-solid fa-bars"></i>
+                        </button>
+                        <h1 id="mainTitle">Dashboard</h1>
+                        
+                        <!-- REAL-TIME SOCKET CONNECTION BADGE -->
+                        <div id="socketStatusBadge" class="connection-status status-connected" title="Socket.IO Real-Time Sync">
+                            <span class="status-dot"></span> <span id="socketStatusText">Live Updates Active</span>
+                        </div>
+
+                        <!-- PUBLIC LINK BADGE & COPY LINK BUTTON -->
+                        <div id="ngrokStatusBadge" class="connection-status status-connected" style="background: rgba(22, 163, 74, 0.15); border: 1px solid #16a34a; color: #4ade80; display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 20px; font-size: 12px; margin-left: 10px;">
+                            <i class="fa-solid fa-globe"></i>
+                            <span id="ngrokUrlText">Public Link Active</span>
+                            <button type="button" id="btnCopyPublicLink" style="background: #16a34a; color: #ffffff; border: none; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; transition: background 0.2s;" title="Copy Self-Registration URL">
+                                <i class="fa-solid fa-copy"></i> Copy Link
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <!-- USER PROFILE WIDGET (Admin Only) -->
+                        <div class="user-profile-widget admin-only" id="userProfileWidget">
+                            <label for="userProfileFileInput" class="user-avatar-wrapper" id="btnTriggerProfileUpload" title="I-click para palitan ang litrato" style="cursor: pointer;">
+                                <img id="userProfileImg" src="" alt="Admin Profile" class="user-avatar-img hidden" />
+                                <div id="userAvatarPlaceholder" class="user-avatar-placeholder">A</div>
+                                <div class="avatar-hover-overlay">
+                                    <i class="fa-solid fa-camera"></i>
+                                </div>
+                            </label>
+
+                            <div class="user-info-text" id="btnEditUserProfile" title="I-click para baguhin ang pangalan at role" style="cursor: pointer;">
+                                <strong id="userNameDisplay">Admin User</strong>
+                                <span class="user-role-badge" id="userRoleDisplay">Event Manager <i class="fa-solid fa-pen" style="font-size: 0.65rem; margin-left: 2px; opacity: 0.7;"></i></span>
+                            </div>
+
+                            <input type="file" id="userProfileFileInput" accept="image/*" style="opacity: 0; position: absolute; width: 1px; height: 1px; pointer-events: none;" />
+                        </div>
+
+                        <!-- THEME PULL SWITCH -->
+                        <div class="pull-switch-wrapper">
+                            <input type="checkbox" id="btnThemeToggle" class="pull-switch-checkbox" />
+                            <label for="btnThemeToggle" class="pull-switch-label" title="Toggle Light/Dark Theme">
+                                <span class="pull-string"></span>
+                                <span class="pull-handle">
+                                    <svg class="theme-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="5"></circle>
+                                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                                    </svg>
+                                    <svg class="theme-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                                    </svg>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <section id="activeFilesContainer" class="active-files-section" aria-label="Active Uploaded Files"></section>
+
+            <!-- Dashboard Main View Panel -->
+            <div id="mainDashboardView" class="view-panel">
+                <section class="stats-container" aria-label="Guest Statistics Summary">
+                    <div class="stat-card total-card">
+                        <div class="stat-content">
+                            <span class="stat-title">Total Guests</span>
+                            <strong id="stat-total" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                    </div>
+                    <div class="stat-card checked-in">
+                        <div class="stat-content">
+                            <span class="stat-title">Checked-In</span>
+                            <strong id="stat-checked" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-user-check"></i></div>
+                    </div>
+                    <div class="stat-card not-checked">
+                        <div class="stat-content">
+                            <span class="stat-title">Not Checked-In</span>
+                            <strong id="stat-not-checked" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-user-clock"></i></div>
+                    </div>
+                </section>
+
+                <div class="table-wrapper-card">
+                    <section class="controls" aria-label="Data Operations">
+                        <div class="controls-left">
+                            <button type="button" id="btnAddGuest" class="btn btn-primary">
+                                <i class="fa-solid fa-plus"></i> Add Guest
+                            </button>
+                        </div>
+                        <div class="controls-right admin-only">
+                            <button type="button" id="btnSaveExcel" class="btn btn-success">
+                                <i class="fa-solid fa-file-excel"></i> Save Excel
+                            </button>
+                            <button type="button" id="btnSaveDocs" class="btn btn-secondary">
+                                <i class="fa-solid fa-file-word"></i> Save Docs
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="filter-row" aria-label="Guest Filters and Sorting">
+                        <div class="search-group">
+                            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                            <input 
+                                type="search" 
+                                id="search" 
+                                placeholder="Search by name or nickname..." 
+                                class="search-input" 
+                                aria-label="Search by name or nickname"
+                            />
+                        </div>
+
+                        <select id="filterCategory" class="filter-select" aria-label="Filter by Category">
+                            <option value="">All Categories</option>
+                            <option value="VIP">VIP</option>
+                            <option value="Guest">Guest</option>
+                            <option value="Walk-in Guest">Walk-In Guest</option>
+                        </select>
+
+                        <select id="filterTable" class="filter-select" aria-label="Filter by Table Number">
+                            <option value="">All Tables</option>
+                        </select>
+
+                        <select id="sortBy" class="filter-select" aria-label="Sort Guests By">
+                            <option value="name-asc">Sort by: Name (A-Z)</option>
+                            <option value="name-desc">Sort by: Name (Z-A)</option>
+                            <option value="table-asc">Sort by: Table (Ascending)</option>
+                            <option value="status-checked">Sort by: Checked-In First</option>
+                            <option value="status-unchecked">Sort by: Not Checked-In First</option>
+                            <option value="time-desc">Sort by: Latest Check-In</option>
+                        </select>
+                    </section>
+
+                    <section class="table-container" aria-label="Guest List Table">
+                        <table class="main-guest-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">NAME</th>
+                                    <th scope="col">NICKNAME</th>
+                                    <th scope="col">CATEGORY</th>
+                                    <th scope="col">TABLE NO.</th>
+                                    <th scope="col">STATUS</th>
+                                    <th scope="col">CHECK-IN TIME</th>
+                                    <th scope="col" class="text-center">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guestTable">
+                            </tbody>
+                        </table>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Tables Seating Capacity View Panel -->
+            <div id="mainTablesView" class="view-panel hidden">
+                <section class="dashboard-occupation-section">
+                    <div class="seating-header-container">
+                        <h3 class="seating-title">Seating Capacity Overview</h3>
+
+                        <div class="attendance-rate-card">
+                            <div class="rate-circle">
+                                <span id="overallAttendancePct">0%</span>
+                            </div>
+                            <div class="rate-details">
+                                <span class="rate-label">ATTENDANCE RATE</span>
+                                <span class="rate-counts"><strong id="checkedInCount">0</strong> / <span id="totalGuestsCount">0</span> Checked-In</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="standaloneOccupationGrid" class="main-occupation-grid">
+                        <p class="empty-state">No table assignments found.</p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ACTIVITY LOGS DASHBOARD VIEW PANEL (Admin Only) -->
+            <div id="mainActivityLogsView" class="view-panel hidden">
+                <section class="stats-container" aria-label="Activity Logs Summary">
+                    <div class="stat-card total-card">
+                        <div class="stat-content">
+                            <span class="stat-title">Total Recorded Actions</span>
+                            <strong id="log-stat-total" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-list-check"></i></div>
+                    </div>
+                    <div class="stat-card checked-in">
+                        <div class="stat-content">
+                            <span class="stat-title">Check-In Events</span>
+                            <strong id="log-stat-checkins" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-user-check"></i></div>
+                    </div>
+                    <div class="stat-card not-checked">
+                        <div class="stat-content">
+                            <span class="stat-title">Active Staff / Users</span>
+                            <strong id="log-stat-users" class="stat-num">0</strong>
+                        </div>
+                        <div class="stat-icon"><i class="fa-solid fa-users-gear"></i></div>
+                    </div>
+                </section>
+
+                <div class="table-wrapper-card">
+                    <section class="controls" aria-label="Activity Log Controls">
+                        <div class="controls-left">
+                            <h3 style="margin: 0;"><i class="fa-solid fa-clipboard-list"></i> System Audit Trail</h3>
+                        </div>
+                        <div class="controls-right">
+                            <button type="button" id="btnRefreshLogs" class="btn btn-primary">
+                                <i class="fa-solid fa-rotate"></i> Refresh Logs
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="filter-row" aria-label="Filter Activity Logs">
+                        <div class="search-group">
+                            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                            <input 
+                                type="search" 
+                                id="searchLogs" 
+                                placeholder="Search action, guest, or user..." 
+                                class="search-input" 
+                                aria-label="Search activity logs"
+                            />
+                        </div>
+
+                        <select id="filterLogUser" class="filter-select" aria-label="Filter by User">
+                            <option value="">All Users</option>
+                        </select>
+                    </section>
+
+                    <section class="table-container" aria-label="Activity Logs Table">
+                        <table class="main-guest-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" style="width: 210px;">TIMESTAMP</th>
+                                    <th scope="col" style="width: 180px;">USER</th>
+                                    <th scope="col">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="activityLogsTableBody">
+                                <tr>
+                                    <td colspan="3" class="text-center" style="padding: 24px;">Loading activity logs...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                </div>
+            </div>
+
+            <!-- EMPLOYEE ACCOUNTS MANAGEMENT VIEW (Admin Only) -->
+            <div id="mainUsersView" class="view-panel hidden">
+                <div class="table-wrapper-card">
+                    <section class="controls" aria-label="Employee Account Management">
+                        <div class="controls-left">
+                            <h3 style="margin: 0;"><i class="fa-solid fa-users-gear"></i> Employee &amp; Staff Accounts</h3>
+                        </div>
+                        <div class="controls-right">
+                            <button type="button" id="btnOpenCreateEmployeeModal" class="btn btn-primary">
+                                <i class="fa-solid fa-user-plus"></i> Create Employee Account
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="table-container" aria-label="Registered Employees Table">
+                        <table class="main-guest-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">USERNAME</th>
+                                    <th scope="col">ROLE</th>
+                                    <th scope="col">CREATED AT</th>
+                                    <th scope="col" class="text-center">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="employeeAccountsTableBody">
+                                <tr>
+                                    <td colspan="4" class="text-center" style="padding: 24px;">Loading employee accounts...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                </div>
+            </div>
+
+            <!-- GUEST SELF CHECK-IN VIEW -->
+            <div id="mainGuestSelfCheckInView" class="view-panel hidden">
+                <div class="self-checkin-wrapper">
+                    <div class="self-checkin-card">
+                        <h2 class="self-checkin-title">EVENT REGISTRATION</h2>
+                        
+                        <form id="selfRegisterForm" onsubmit="handleSelfRegistrationSubmit(event)">
+                            <div class="form-group">
+                                <input type="text" id="selfInputFullName" class="self-input" placeholder="Full Name *" required autocomplete="off"/>
+                            </div>
+                            <div class="form-group">
+                                <input type="text" id="selfInputNickname" class="self-input" placeholder="Nickname (Optional)" autocomplete="off"/>
+                            </div>
+                            <button type="submit" id="btnSelfRegisterSubmit" class="btn-self-submit">
+                                Submit &amp; Check-In
+                            </button>
+                        </form>
+
+                        <div id="selfRegistrationResult" class="self-result-message hidden"></div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Create Employee Account Modal (Admin Only) -->
+    <div id="createEmployeeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="createEmployeeModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="createEmployeeModalTitle"><i class="fa-solid fa-user-plus"></i> Create Employee Account</h2>
+                <button type="button" class="modal-close" id="btnCloseCreateEmployeeModal" aria-label="Close Modal">&times;</button>
+            </div>
+            <form id="createEmployeeForm">
+                <div class="form-group">
+                    <label for="empUsername">Employee Username *</label>
+                    <input type="text" id="empUsername" class="form-control" required placeholder="e.g. juan.delacruz" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                    <label for="empRole">Account Role *</label>
+                    <select id="empRole" class="form-control">
+                        <option value="user">Employee / Staff (Check-In &amp; Add Guest)</option>
+                        <option value="admin">Admin (Full Access)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="empPassword">Temporary Password *</label>
+                    <input type="password" id="empPassword" class="form-control" required minlength="6" placeholder="Minimum 6 characters" />
+                </div>
+                <div class="form-group">
+                    <label for="empConfirmPassword">Confirm Password *</label>
+                    <input type="password" id="empConfirmPassword" class="form-control" required minlength="6" placeholder="Re-enter password" />
+                </div>
+                <div id="createEmployeeFeedback" style="margin-bottom: 12px; font-size: 0.9rem; display: none;"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="btnCancelCreateEmployee">Cancel</button>
+                    <button type="submit" id="btnSubmitCreateEmployee" class="btn btn-primary">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- System User Profile Modal (Edit Name & Role) -->
+    <div id="userProfileModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="userProfileModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="userProfileModalTitle">User Profile Info</h2>
+                <button type="button" class="modal-close" id="btnCloseUserProfileModal" aria-label="Close Modal">&times;</button>
+            </div>
+            <form id="userProfileForm">
+                <div class="form-group">
+                    <label for="inputSystemUserName">Display Name *</label>
+                    <input type="text" id="inputSystemUserName" class="form-control" required placeholder="e.g. Anj Manager" />
+                </div>
+                <div class="form-group">
+                    <label for="inputSystemUserRole">Role / Position *</label>
+                    <input type="text" id="inputSystemUserRole" class="form-control" required placeholder="e.g. Event Coordinator" />
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="btnCancelUserProfile">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit/Add Guest Modal -->
+    <div id="editModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="editModalTitle">Guest Details</h2>
+                <button type="button" class="modal-close" id="btnCloseEditModal" aria-label="Close Modal">&times;</button>
+            </div>
+            <form id="editGuestForm">
+                <input type="hidden" id="editGuestId" />
+                <div class="form-group">
+                    <label for="editName">Guest Name *</label>
+                    <input type="text" id="editName" class="form-control" required placeholder="Enter full name" />
+                </div>
+                <div class="form-group">
+                    <label for="editNickname">Nickname</label>
+                    <input type="text" id="editNickname" class="form-control" placeholder="Optional nickname" />
+                </div>
+                <div class="form-group">
+                    <label for="editCategory">Category</label>
+                    <select id="editCategory" class="form-control">
+                        <option value="Guest">Guest</option>
+                        <option value="VIP">VIP</option>
+                        <option value="Walk-in Guest">Walk-in Guest</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="editTable">Table Number</label>
+                    <input type="text" id="editTable" class="form-control" placeholder="Table 1" />
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="btnCancelEdit">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Guest</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table Guests Breakdown Modal -->
+    <div id="tableGuestsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tableModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="tableModalTitle">Table Details</h2>
+                <button type="button" class="modal-close" id="btnCloseTableModal" aria-label="Close Table Modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <ul id="tableGuestsList" class="table-guest-list">
+                </ul>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-primary" id="btnDismissTableModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="app.js"></script>
+
+    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS & ROLE HANDLER -->
+    <script>
+        let activityLogsCache = [];
+
+        function escapeLogHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function setActiveDashboardPanel(panelKey) {
+            const views = {
+                dashboard: document.getElementById("mainDashboardView"),
+                tables: document.getElementById("mainTablesView"),
+                selfcheckin: document.getElementById("mainGuestSelfCheckInView"),
+                logs: document.getElementById("mainActivityLogsView"),
+                users: document.getElementById("mainUsersView")
+            };
+            const navBtns = {
+                dashboard: document.getElementById("btnNavDashboard"),
+                tables: document.getElementById("btnNavTables"),
+                logs: document.getElementById("btnNavLogs"),
+                users: document.getElementById("btnNavUsers")
+            };
+
+            Object.values(views).forEach(v => v && v.classList.add("hidden"));
+            Object.values(navBtns).forEach(b => b && b.classList.remove("active"));
+
+            if (views[panelKey]) views[panelKey].classList.remove("hidden");
+            if (navBtns[panelKey]) navBtns[panelKey].classList.add("active");
+
+            const mainTitle = document.getElementById("mainTitle");
+            if (panelKey === "logs") {
+                if (mainTitle) mainTitle.textContent = "Activity Logs";
+                loadActivityLogs();
+            } else if (panelKey === "users") {
+                if (mainTitle) mainTitle.textContent = "Employee Accounts";
+                loadEmployeeAccounts();
+            }
+        }
+
+        async function loadActivityLogs() {
+            const tbody = document.getElementById("activityLogsTableBody");
+            const userRole = (localStorage.getItem("userRole") || "user").toLowerCase();
+            if (userRole !== "admin" || !tbody) return;
+
+            tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px;">Loading activity logs...</td></tr>`;
+
+            try {
+                const res = await fetch("/api/admin/logs", {
+                    headers: { "x-user-role": userRole }
+                });
+
+                if (!res.ok) {
+                    tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px; color: #ef4444;">Unable to load activity logs.</td></tr>`;
+                    return;
+                }
+
+                const data = await res.json();
+                activityLogsCache = data.logs || [];
+
+                updateActivityLogMetrics(activityLogsCache);
+                populateLogUserFilter(activityLogsCache);
+                applyLogFilters();
+            } catch (err) {
+                console.error("Error loading activity logs:", err);
+                tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px; color: #ef4444;">Network error loading activity logs.</td></tr>`;
+            }
+        }
+
+        function updateActivityLogMetrics(logs) {
+            const totalEl = document.getElementById("log-stat-total");
+            const checkInsEl = document.getElementById("log-stat-checkins");
+            const usersEl = document.getElementById("log-stat-users");
+
+            const checkInEvents = logs.filter(l => /check|register/i.test(l.action || "")).length;
+            const uniqueUsers = new Set(logs.map(l => l.user || l.username).filter(Boolean)).size;
+
+            if (totalEl) totalEl.textContent = logs.length;
+            if (checkInsEl) checkInsEl.textContent = checkInEvents;
+            if (usersEl) usersEl.textContent = uniqueUsers;
+        }
+
+        function populateLogUserFilter(logs) {
+            const select = document.getElementById("filterLogUser");
+            if (!select) return;
+
+            const currentVal = select.value;
+            const users = [...new Set(logs.map(l => l.user || l.username).filter(Boolean))].sort();
+
+            select.innerHTML = '<option value="">All Users</option>';
+            users.forEach(u => {
+                const opt = document.createElement("option");
+                opt.value = u;
+                opt.textContent = u;
+                if (u === currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function applyLogFilters() {
+            const tbody = document.getElementById("activityLogsTableBody");
+            if (!tbody) return;
+
+            const query = (document.getElementById("searchLogs")?.value || "").trim().toLowerCase();
+            const userFilter = document.getElementById("filterLogUser")?.value || "";
+
+            const filtered = activityLogsCache.filter(log => {
+                const actor = log.user || log.username || "";
+                const action = log.action || "";
+                const timestamp = log.timestamp || "";
+
+                const matchesUser = !userFilter || actor === userFilter;
+                const matchesQuery = !query ||
+                    actor.toLowerCase().includes(query) ||
+                    action.toLowerCase().includes(query) ||
+                    timestamp.toLowerCase().includes(query);
+
+                return matchesUser && matchesQuery;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px; color: var(--subtext-color);">No matching activity logs found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(log => {
+                const actor = log.user || log.username || "System";
+                return `
+                    <tr>
+                        <td style="white-space: nowrap; font-size: 0.85rem; opacity: 0.85;">${escapeLogHtml(log.timestamp)}</td>
+                        <td><span class="badge badge-guest">${escapeLogHtml(actor)}</span></td>
+                        <td>${escapeLogHtml(log.action)}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function loadEmployeeAccounts() {
+            const tbody = document.getElementById("employeeAccountsTableBody");
+            const userRole = (localStorage.getItem("userRole") || "user").toLowerCase();
+            if (userRole !== "admin" || !tbody) return;
+
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 24px;">Loading employee accounts...</td></tr>`;
+
+            try {
+                const res = await fetch("/api/admin/users", {
+                    headers: { "x-user-role": userRole }
+                });
+                const data = await res.json();
+                const users = data.users || [];
+
+                if (users.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 24px;">No employee accounts found.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = users.map(u => {
+                    const isDefaultAdmin = u.username.toLowerCase() === "admin";
+                    const roleBadge = u.role === "admin"
+                        ? `<span class="badge badge-vip">ADMIN</span>`
+                        : `<span class="badge badge-guest">EMPLOYEE</span>`;
+                    const deleteBtn = isDefaultAdmin
+                        ? `<span style="font-size: 0.8rem; opacity: 0.6;">System Default</span>`
+                        : `<button type="button" class="btn btn-delete" onclick="deleteEmployeeAccount(${u.id}, '${escapeLogHtml(u.username)}')" title="Delete Account"><i class="fa-solid fa-trash"></i></button>`;
+
+                    return `
+                        <tr>
+                            <td><strong>${escapeLogHtml(u.username)}</strong></td>
+                            <td>${roleBadge}</td>
+                            <td style="font-size: 0.85rem; opacity: 0.85;">${escapeLogHtml(u.created_at || "-")}</td>
+                            <td class="text-center">${deleteBtn}</td>
+                        </tr>
+                    `;
+                }).join("");
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 24px; color: #ef4444;">Failed to load employee accounts.</td></tr>`;
+            }
+        }
+
+        async function deleteEmployeeAccount(id, username) {
+            const userRole = (localStorage.getItem("userRole") || "user").toLowerCase();
+            if (userRole !== "admin") return;
+            if (!confirm(`Remove employee account "${username}"? They will no longer be able to log in.`)) return;
+
+            try {
+                const res = await fetch(`/api/admin/users/${id}`, {
+                    method: "DELETE",
+                    headers: { "x-user-role": userRole }
+                });
+                if (res.ok) {
+                    loadEmployeeAccounts();
+                } else {
+                    const data = await res.json().catch(() => ({}));
+                    alert(data.error || "Failed to delete employee account.");
+                }
+            } catch (err) {
+                alert("Network error while deleting account.");
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const userRole = (localStorage.getItem("userRole") || "user").toLowerCase();
+
+            if (userRole !== "admin") {
+                document.querySelectorAll(".admin-only").forEach(el => {
+                    el.style.display = "none";
+                });
+            }
+
+            const btnNavLogs = document.getElementById("btnNavLogs");
+            const btnNavUsers = document.getElementById("btnNavUsers");
+            const btnNavDashboard = document.getElementById("btnNavDashboard");
+            const btnNavTables = document.getElementById("btnNavTables");
+            const btnRefreshLogs = document.getElementById("btnRefreshLogs");
+            const searchLogs = document.getElementById("searchLogs");
+            const filterLogUser = document.getElementById("filterLogUser");
+            const btnLogout = document.getElementById("btnLogout");
+
+            // Create Employee Modal controls
+            const empModal = document.getElementById("createEmployeeModal");
+            const btnOpenEmpModal = document.getElementById("btnOpenCreateEmployeeModal");
+            const btnCloseEmpModal = document.getElementById("btnCloseCreateEmployeeModal");
+            const btnCancelEmpModal = document.getElementById("btnCancelCreateEmployee");
+            const empForm = document.getElementById("createEmployeeForm");
+            const empFeedback = document.getElementById("createEmployeeFeedback");
+
+            const closeEmpModal = () => {
+                if (empModal) empModal.classList.add("hidden");
+                if (empForm) empForm.reset();
+                if (empFeedback) empFeedback.style.display = "none";
+            };
+
+            if (btnOpenEmpModal && empModal) {
+                btnOpenEmpModal.addEventListener("click", () => {
+                    if (empFeedback) empFeedback.style.display = "none";
+                    empModal.classList.remove("hidden");
+                    document.getElementById("empUsername")?.focus();
+                });
+            }
+            if (btnCloseEmpModal) btnCloseEmpModal.addEventListener("click", closeEmpModal);
+            if (btnCancelEmpModal) btnCancelEmpModal.addEventListener("click", closeEmpModal);
+
+            if (empForm) {
+                empForm.addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const username = document.getElementById("empUsername").value.trim();
+                    const role = document.getElementById("empRole").value;
+                    const password = document.getElementById("empPassword").value;
+                    const confirmPassword = document.getElementById("empConfirmPassword").value;
+                    const submitBtn = document.getElementById("btnSubmitCreateEmployee");
+
+                    if (password !== confirmPassword) {
+                        empFeedback.textContent = "Passwords do not match.";
+                        empFeedback.style.color = "#ef4444";
+                        empFeedback.style.display = "block";
+                        return;
+                    }
+
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = "Creating...";
+
+                    try {
+                        const res = await fetch("/api/auth/register", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "x-user-role": userRole
+                            },
+                            body: JSON.stringify({ username, role, password })
+                        });
+
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            closeEmpModal();
+                            loadEmployeeAccounts();
+                            alert(`Employee account "${username}" created! They can now log in via login.html.`);
+                        } else {
+                            empFeedback.textContent = data.error || "Failed to create employee account.";
+                            empFeedback.style.color = "#ef4444";
+                            empFeedback.style.display = "block";
+                        }
+                    } catch (err) {
+                        empFeedback.textContent = "Network error while creating account.";
+                        empFeedback.style.color = "#ef4444";
+                        empFeedback.style.display = "block";
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = "Create Account";
+                    }
+                });
+            }
+
+            if (btnNavLogs) btnNavLogs.addEventListener("click", () => setActiveDashboardPanel("logs"));
+            if (btnNavUsers) btnNavUsers.addEventListener("click", () => setActiveDashboardPanel("users"));
+            if (btnNavDashboard) {
+                btnNavDashboard.addEventListener("click", () => {
+                    document.getElementById("mainActivityLogsView")?.classList.add("hidden");
+                    document.getElementById("mainUsersView")?.classList.add("hidden");
+                    btnNavLogs?.classList.remove("active");
+                    btnNavUsers?.classList.remove("active");
+                });
+            }
+            if (btnNavTables) {
+                btnNavTables.addEventListener("click", () => {
+                    document.getElementById("mainActivityLogsView")?.classList.add("hidden");
+                    document.getElementById("mainUsersView")?.classList.add("hidden");
+                    btnNavLogs?.classList.remove("active");
+                    btnNavUsers?.classList.remove("active");
+                });
+            }
+            if (btnRefreshLogs) btnRefreshLogs.addEventListener("click", loadActivityLogs);
+            if (searchLogs) searchLogs.addEventListener("input", applyLogFilters);
+            if (filterLogUser) filterLogUser.addEventListener("change", applyLogFilters);
+
+            if (btnLogout) {
+                btnLogout.addEventListener("click", () => {
+                    localStorage.removeItem("userRole");
+                });
+            }
+        });
+    </script>
+</body>
+</html>

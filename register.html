@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Self-Registration</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at top, #1a202c 0%, #0d1117 100%);
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .reg-card {
+            background: #161b22;
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-radius: 20px;
+            padding: 32px 24px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+            position: relative;
+        }
+
+        .reg-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .reg-title {
+            color: #d4af37;
+            font-family: 'Cinzel', serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            word-break: break-word;
+            margin-bottom: 6px;
+        }
+
+        .reg-subtitle {
+            font-size: 0.85rem;
+            color: #8b949e;
+        }
+
+        /* Mode Switcher Tabs */
+        .mode-tabs {
+            display: flex;
+            background: #0d1117;
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #30363d;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            border: none;
+            color: #8b949e;
+            font-size: 0.82rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #21262d;
+            color: #d4af37;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+
+        /* Search Autocomplete Box */
+        .search-wrapper {
+            position: relative;
+            margin-bottom: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            color: #ffffff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: #d4af37;
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+        }
+
+        .suggestions-list {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 100;
+            margin-top: 6px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            list-style: none;
+            display: none;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #30363d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background: #30363d;
+        }
+
+        .suggestion-name {
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+
+        .suggestion-sub {
+            font-size: 0.75rem;
+            color: #8b949e;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .btn-submit:hover {
+            opacity: 0.95;
+        }
+
+        .btn-submit:active {
+            transform: scale(0.98);
+        }
+
+        .btn-submit:disabled {
+            background: #30363d;
+            color: #8b949e;
+            cursor: not-allowed;
+        }
+
+        /* Result Card */
+        .seat-card {
+            background: #0d1117;
+            border: 2px solid #238636;
+            border-radius: 14px;
+            padding: 24px 16px;
+            text-align: center;
+            display: none;
+        }
+
+        .seat-badge {
+            font-size: 48px;
+            font-weight: 900;
+            color: #38bdf8;
+            margin: 12px 0;
+            word-break: break-word;
+            line-height: 1.1;
+        }
+
+        .btn-reset {
+            background: transparent;
+            border: 1px solid #30363d;
+            color: #8b949e;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-top: 16px;
+            width: 100%;
+        }
+
+        .btn-reset:hover {
+            border-color: #8b949e;
+            color: #fff;
+        }
+
+        .error-box {
+            margin-top: 14px;
+            padding: 12px;
+            background: rgba(248, 81, 73, 0.15);
+            border: 1px solid #f85149;
+            color: #ff7b72;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="reg-card">
+    <div class="reg-header">
+        <h2 id="eventTitleHeader" class="reg-title">Event Registration</h2>
+        <p class="reg-subtitle">Find your name or register as a guest</p>
+    </div>
+
+    <!-- MODE TABS -->
+    <div class="mode-tabs">
+        <button type="button" id="tabSearch" class="tab-btn active" onclick="switchMode('search')">Search Name</button>
+        <button type="button" id="tabWalkin" class="tab-btn" onclick="switchMode('walkin')">Walk-In</button>
+    </div>
+
+    <!-- FORM -->
+    <form id="regForm" autocomplete="off">
+        <div class="search-wrapper">
+            <input 
+                type="text" 
+                id="name" 
+                class="form-input" 
+                placeholder="Type your Full Name *" 
+                required 
+            />
+            <ul id="suggestions" class="suggestions-list"></ul>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <input 
+                type="text" 
+                id="nickname" 
+                class="form-input" 
+                placeholder="Nickname (Optional)" 
+            />
+        </div>
+
+        <button type="submit" id="btnSubmit" class="btn-submit">Submit &amp; Check-In</button>
+    </form>
+
+    <!-- RESULT CONTAINER -->
+    <div id="resultContainer" class="seat-card"></div>
+
+    <!-- ERROR BOX -->
+    <div id="errorMsgBox" class="error-box"></div>
+</div>
+
+<script>
+    let allGuests = [];
+    let currentMode = 'search';
+
+    const regForm = document.getElementById('regForm');
+    const nameInput = document.getElementById('name');
+    const nicknameInput = document.getElementById('nickname');
+    const suggestionsUl = document.getElementById('suggestions');
+    const resultContainer = document.getElementById('resultContainer');
+    const errorMsgBox = document.getElementById('errorMsgBox');
+    const eventTitleHeader = document.getElementById('eventTitleHeader');
+
+    // 1. Fetch backend title & guests list
+    async function loadData() {
+        try {
+            const res = await fetch('/api/event-info');
+            const data = await res.json();
+            if (data.success && data.event_title) {
+                eventTitleHeader.textContent = data.event_title;
+                document.title = `${data.event_title} - Self Registration`;
+            }
+        } catch (e) {}
+
+        try {
+            const res = await fetch('/api/guests');
+            const data = await res.json();
+            allGuests = data.guests || [];
+        } catch (e) {}
+    }
+
+    // 2. Switch Mode
+    function switchMode(mode) {
+        currentMode = mode;
+        document.getElementById('tabSearch').classList.toggle('active', mode === 'search');
+        document.getElementById('tabWalkin').classList.toggle('active', mode === 'walkin');
+        nameInput.placeholder = mode === 'search' ? 'Search your Full Name *' : 'Full Name *';
+        suggestionsUl.style.display = 'none';
+    }
+
+    // 3. Live Autocomplete Search
+    nameInput.addEventListener('input', (e) => {
+        if (currentMode !== 'search') return;
+        const val = e.target.value.trim().toLowerCase();
+        
+        if (!val) {
+            suggestionsUl.style.display = 'none';
+            return;
+        }
+
+        const matches = allGuests.filter(g => 
+            (g.name && g.name.toLowerCase().includes(val)) ||
+            (g.nickname && g.nickname.toLowerCase().includes(val))
+        ).slice(0, 5);
+
+        if (matches.length === 0) {
+            suggestionsUl.style.display = 'none';
+            return;
+        }
+
+        suggestionsUl.innerHTML = matches.map(g => `
+            <li class="suggestion-item" onclick="selectGuest('${escapeJs(g.name)}', '${escapeJs(g.nickname)}')">
+                <div>
+                    <div class="suggestion-name">${escapeHtml(g.name)}</div>
+                    ${g.nickname ? `<div class="suggestion-sub">(${escapeHtml(g.nickname)})</div>` : ''}
+                </div>
+                <span class="suggestion-sub">${escapeHtml(g.seat_plan || 'Unassigned')}</span>
+            </li>
+        `).join('');
+
+        suggestionsUl.style.display = 'block';
+    });
+
+    function selectGuest(name, nickname) {
+        nameInput.value = name;
+        if (nickname) nicknameInput.value = nickname;
+        suggestionsUl.style.display = 'none';
+    }
+
+    // Close suggestions on outside click
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-wrapper')) {
+            suggestionsUl.style.display = 'none';
+        }
+    });
+
+    // 4. Form Submit
+    regForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btnSubmit = document.getElementById('btnSubmit');
+        const name = nameInput.value.trim();
+        const nickname = nicknameInput.value.trim();
+
+        if (!name) return;
+
+        btnSubmit.disabled = true;
+        btnSubmit.innerText = 'Processing...';
+        errorMsgBox.style.display = 'none';
+
+        try {
+            const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, nickname })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                const tableNo = data.table_no || 'Unassigned';
+                const guestName = data.guest?.name || name;
+                
+                localStorage.setItem('event_checkin_data', JSON.stringify({
+                    name: guestName,
+                    table_no: tableNo
+                }));
+
+                showTableCard(guestName, tableNo);
+            } else {
+                errorMsgBox.innerText = data.error || 'An error occurred during registration.';
+                errorMsgBox.style.display = 'block';
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = 'Submit & Check-In';
+            }
+        } catch (err) {
+            errorMsgBox.innerText = 'Network error. Please check your connection.';
+            errorMsgBox.style.display = 'block';
+            btnSubmit.disabled = false;
+            btnSubmit.innerText = 'Submit & Check-In';
+        }
+    });
+
+    function showTableCard(guestName, tableNo) {
+        regForm.style.display = 'none';
+        document.querySelector('.mode-tabs').style.display = 'none';
+        errorMsgBox.style.display = 'none';
+
+        resultContainer.innerHTML = `
+            <div style="font-size: 1.1rem; font-weight: 700; color: #238636;">
+                ✓ Registered Successfully!
+            </div>
+            <div style="font-size: 0.9rem; color: #8b949e; margin-top: 4px;">
+                Welcome, <strong>${escapeHtml(guestName)}</strong>
+            </div>
+            <div style="margin-top: 16px; padding: 16px; background: #161b22; border-radius: 12px; border: 1px solid #30363d;">
+                <p style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #8b949e;">YOUR TABLE / SEAT</p>
+                <div class="seat-badge">${escapeHtml(tableNo) || 'Unassigned'}</div>
+            </div>
+            <button type="button" class="btn-reset" onclick="resetFormView()">Register Another Guest</button>
+        `;
+        resultContainer.style.display = 'block';
+    }
+
+    function resetFormView() {
+        localStorage.removeItem('event_checkin_data');
+        regForm.reset();
+        regForm.style.display = 'block';
+        document.querySelector('.mode-tabs').style.display = 'flex';
+        resultContainer.style.display = 'none';
+        errorMsgBox.style.display = 'none';
+        const btnSubmit = document.getElementById('btnSubmit');
+        btnSubmit.disabled = false;
+        btnSubmit.innerText = 'Submit & Check-In';
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function escapeJs(text) {
+        if (!text) return '';
+        return String(text).replace(/'/g, "\\'");
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        loadData();
+        const saved = localStorage.getItem('event_checkin_data');
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                if (data && data.name) showTableCard(data.name, data.table_no);
+            } catch (e) {
+                localStorage.removeItem('event_checkin_data');
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
