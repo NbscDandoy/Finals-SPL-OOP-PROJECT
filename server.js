@@ -360,6 +360,43 @@ app.get(['/register', '/register.html'], (req, res) => {
    SYSTEM USER & EMPLOYEE ACCOUNT MANAGEMENT
    ========================================== */
 
+// Public Self-Registration for creating a new ADMIN account (registration.html)
+app.post('/api/auth/register-admin', async (req, res) => {
+    const { username, password } = req.body || {};
+
+    if (!username || !password) {
+        return res.status(400).json({ success: false, error: 'Username and password are required.' });
+    }
+
+    const cleanUsername = username.trim();
+    if (cleanUsername.length < 3) {
+        return res.status(400).json({ success: false, error: 'Username must be at least 3 characters.' });
+    }
+    if (cleanUsername.toLowerCase() === 'admin') {
+        return res.status(400).json({ success: false, error: 'Username "admin" is reserved.' });
+    }
+    if (password.length < 6) {
+        return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
+    }
+
+    try {
+        const existingUser = db.prepare('SELECT id FROM system_users WHERE LOWER(username) = LOWER(?)').get([cleanUsername]);
+        if (existingUser) {
+            return res.status(400).json({ success: false, error: 'Username already exists.' });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        db.prepare('INSERT INTO system_users (username, password, role, created_at) VALUES (?, ?, ?, ?)')
+          .run([cleanUsername, hashedPassword, 'admin', getPhilippineTime()]);
+
+        logActivity(cleanUsername, `Registered new Admin account: ${cleanUsername}`);
+        return res.json({ success: true, message: `Admin account '${cleanUsername}' created successfully!` });
+    } catch (err) {
+        console.error('Admin registration error:', err.message);
+        return res.status(500).json({ success: false, error: 'Server error during admin registration.' });
+    }
+});
+
 // List all registered employee/system accounts (Admin Only)
 app.get('/api/admin/users', (req, res) => {
     if (!isAdminRequest(req)) {
@@ -373,7 +410,7 @@ app.get('/api/admin/users', (req, res) => {
     }
 });
 
-// Create a new Employee / Staff or Admin account (Admin Only)
+// Create unlimited Employee / Staff or Admin accounts (Admin Only)
 app.post('/api/auth/register', async (req, res) => {
     if (!isAdminRequest(req)) {
         return res.status(403).json({ success: false, error: 'Unauthorized. Only Admins can create accounts.' });
