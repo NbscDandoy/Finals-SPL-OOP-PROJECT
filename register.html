@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0d1117">
     <title>Event Self-Registration</title>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
@@ -11,6 +12,7 @@
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
@@ -21,7 +23,8 @@
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            padding: 16px;
+            min-height: 100dvh;
+            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
         }
 
         .reg-card {
@@ -68,11 +71,12 @@
 
         .tab-btn {
             flex: 1;
+            min-height: 40px;
             padding: 10px;
             background: transparent;
             border: none;
             color: #8b949e;
-            font-size: 0.82rem;
+            font-size: 0.84rem;
             font-weight: 600;
             border-radius: 8px;
             cursor: pointer;
@@ -91,14 +95,16 @@
             margin-bottom: 14px;
         }
 
+        /* 16px prevents automatic zoom on iOS & Android */
         .form-input {
             width: 100%;
-            padding: 14px 16px;
+            min-height: 48px;
+            padding: 13px 16px;
             background-color: #0d1117;
             border: 1px solid #30363d;
             border-radius: 10px;
             color: #ffffff;
-            font-size: 0.95rem;
+            font-size: 16px;
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
@@ -154,6 +160,7 @@
 
         .btn-submit {
             width: 100%;
+            min-height: 50px;
             padding: 14px;
             background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
             color: #ffffff;
@@ -203,6 +210,7 @@
             background: transparent;
             border: 1px solid #30363d;
             color: #8b949e;
+            min-height: 44px;
             padding: 10px 16px;
             border-radius: 8px;
             font-size: 0.85rem;
@@ -276,6 +284,12 @@
 </div>
 
 <script>
+    // Extract workspace owner from QR/public link (?owner=AdminUsername)
+    const urlParams = new URLSearchParams(window.location.search);
+    const workspaceOwner = (urlParams.get('owner') || '').trim();
+    const ownerQuery = workspaceOwner ? `?owner=${encodeURIComponent(workspaceOwner)}` : '';
+    const checkinStorageKey = `event_checkin_data_${workspaceOwner || 'default'}`;
+
     let allGuests = [];
     let currentMode = 'search';
 
@@ -287,10 +301,10 @@
     const errorMsgBox = document.getElementById('errorMsgBox');
     const eventTitleHeader = document.getElementById('eventTitleHeader');
 
-    // 1. Fetch backend title & guests list
+    // 1. Fetch backend title & guests list specific to this Admin workspace
     async function loadData() {
         try {
-            const res = await fetch('/api/event-info');
+            const res = await fetch(`/api/event-info${ownerQuery}`);
             const data = await res.json();
             if (data.success && data.event_title) {
                 eventTitleHeader.textContent = data.event_title;
@@ -299,7 +313,7 @@
         } catch (e) {}
 
         try {
-            const res = await fetch('/api/guests');
+            const res = await fetch(`/api/guests${ownerQuery}`);
             const data = await res.json();
             allGuests = data.guests || [];
         } catch (e) {}
@@ -314,7 +328,7 @@
         suggestionsUl.style.display = 'none';
     }
 
-    // 3. Live Autocomplete Search
+    // 3. Live Autocomplete Search (searches only within this Admin's guest list)
     nameInput.addEventListener('input', (e) => {
         if (currentMode !== 'search') return;
         const val = e.target.value.trim().toLowerCase();
@@ -360,7 +374,7 @@
         }
     });
 
-    // 4. Form Submit
+    // 4. Form Submit (includes workspaceOwner so check-in goes strictly to the right Admin)
     regForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btnSubmit = document.getElementById('btnSubmit');
@@ -374,10 +388,13 @@
         errorMsgBox.style.display = 'none';
 
         try {
-            const res = await fetch('/api/register', {
+            const payload = { name, nickname };
+            if (workspaceOwner) payload.owner = workspaceOwner;
+
+            const res = await fetch(`/api/register${ownerQuery}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, nickname })
+                body: JSON.stringify(payload)
             });
 
             const data = await res.json();
@@ -386,7 +403,7 @@
                 const tableNo = data.table_no || 'Unassigned';
                 const guestName = data.guest?.name || name;
                 
-                localStorage.setItem('event_checkin_data', JSON.stringify({
+                localStorage.setItem(checkinStorageKey, JSON.stringify({
                     name: guestName,
                     table_no: tableNo
                 }));
@@ -428,7 +445,7 @@
     }
 
     function resetFormView() {
-        localStorage.removeItem('event_checkin_data');
+        localStorage.removeItem(checkinStorageKey);
         regForm.reset();
         regForm.style.display = 'block';
         document.querySelector('.mode-tabs').style.display = 'flex';
@@ -446,18 +463,18 @@
 
     function escapeJs(text) {
         if (!text) return '';
-        return String(text).replace(/'/g, "\\'");
+        return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
     window.addEventListener('DOMContentLoaded', () => {
         loadData();
-        const saved = localStorage.getItem('event_checkin_data');
+        const saved = localStorage.getItem(checkinStorageKey);
         if (saved) {
             try {
                 const data = JSON.parse(saved);
                 if (data && data.name) showTableCard(data.name, data.table_no);
             } catch (e) {
-                localStorage.removeItem('event_checkin_data');
+                localStorage.removeItem(checkinStorageKey);
             }
         }
     });
