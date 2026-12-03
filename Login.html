@@ -227,7 +227,7 @@
         </div>
     </div>
 
-    <script>
+  <script>
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
@@ -254,10 +254,10 @@
 
                 const data = await response.json();
 
-                if (data.success) {
-                    // Save the user role to localStorage
+                if (response.ok && data.success) {
                     localStorage.setItem('userRole', data.role);
-                    window.location.href = '/';
+                    localStorage.setItem('username', data.username || username);
+                    window.location.href = '/index.html';
                 } else {
                     errorMsg.textContent = data.error || 'Invalid username or password';
                     errorMsg.style.display = 'block';
