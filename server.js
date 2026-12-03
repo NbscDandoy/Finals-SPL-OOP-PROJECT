@@ -5,7 +5,6 @@ const Database = require('better-sqlite3');
 const multer = require('multer');
 const XLSX = require('xlsx');
 const bcrypt = require('bcrypt');
-const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -208,6 +207,16 @@ function isPathInsideDir(targetPath, parentDir) {
 }
 
 function getLocalNetworkUrl(req, port) {
+    // Use the public domain when deployed on Render or behind a reverse proxy
+    if (process.env.RENDER_EXTERNAL_URL) {
+        return `${process.env.RENDER_EXTERNAL_URL}/register.html`;
+    }
+    const forwardedHost = req.headers['x-forwarded-host'];
+    const forwardedProto = req.headers['x-forwarded-proto'] || req.protocol;
+    if (forwardedHost) {
+        return `${forwardedProto}://${forwardedHost}/register.html`;
+    }
+
     const interfaces = os.networkInterfaces();
     for (const name of Object.keys(interfaces)) {
         for (const iface of interfaces[name]) {
@@ -324,10 +333,9 @@ app.get(['/login', '/login.html', '/Login.html', '/Login_2.html'], (req, res) =>
     return res.status(404).send(`Login page not found in: ${publicPath}`);
 });
 
-app.get(['/registration', '/registration.html', '/registration.html'], (req, res) => {
-    const candidates = ['registration.html', 'registration.html'];
-    const found = candidates.map(f => path.join(publicPath, f)).find(p => fs.existsSync(p));
-    if (found) return res.sendFile(found);
+app.get(['/registration', '/registration.html'], (req, res) => {
+    const filePath = path.join(publicPath, 'registration.html');
+    if (fs.existsSync(filePath)) return res.sendFile(filePath);
     return res.status(404).send(`Registration page not found in: ${publicPath}`);
 });
 
@@ -505,7 +513,7 @@ app.get('/api/event-qrcode', async (req, res) => {
         const cfg = stmtGetConfig.get();
         const port = process.env.PORT || 3000;
         const regUrl = getLocalNetworkUrl(req, port);
-        const qrDataUrl = await QRCode.toDataURL(regUrl, { width: 300, margin: 2 });
+        const qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(regUrl)}`;
 
         res.json({
             success: true,
