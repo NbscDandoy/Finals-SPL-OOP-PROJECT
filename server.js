@@ -72,6 +72,15 @@ const possiblePublicPaths = [
 let publicPath = possiblePublicPaths.find(p => fs.existsSync(path.join(p, 'register.html')))
     || possiblePublicPaths.find(p => fs.existsSync(p))
     || possiblePublicPaths[0];
+
+// Serve Login page by default on the root URL (/)
+app.get('/', (req, res) => {
+    const candidates = ['login.html', 'Login.html', 'Login_2.html'];
+    const found = candidates.map(f => path.join(publicPath, f)).find(p => fs.existsSync(p));
+    if (found) return res.sendFile(found);
+    return res.redirect('/login.html');
+});
+
 app.use(express.static(publicPath));
 
 /* ==========================================
