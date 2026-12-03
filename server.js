@@ -81,7 +81,7 @@ const dbPath = path.join(__dirname, 'events.db');
 const db = new Database(dbPath);
 
 // Enable Write-Ahead Logging (WAL) for better performance
-db.pragma('journal_mode = WAL');
+db.exec('PRAGMA journal_mode = WAL;');
 
 db.exec(`
     CREATE TABLE IF NOT EXISTS guests (
@@ -129,11 +129,11 @@ if (!existingConfig) {
 }
 
 // Seed default admin account if no users exist yet
-const existingAdmin = db.prepare('SELECT id FROM system_users WHERE username = ?').get('admin');
+const existingAdmin = db.prepare('SELECT id FROM system_users WHERE username = ?').get(['admin']);
 if (!existingAdmin) {
     const defaultHash = bcrypt.hashSync('admin123', 10);
     db.prepare('INSERT INTO system_users (username, password, role, created_at) VALUES (?, ?, ?, ?)')
-      .run('admin', defaultHash, 'admin', getPhilippineTime());
+      .run(['admin', defaultHash, 'admin', getPhilippineTime()]);
 }
 
 /* ==========================================
@@ -170,7 +170,7 @@ const stmtTableOccupation = db.prepare(`
    ========================================== */
 function logActivity(user, action) {
     try {
-        stmtInsertLog.run(getPhilippineTime(), user || 'System', action);
+        stmtInsertLog.run([getPhilippineTime(), user || 'System', action]);
     } catch (err) {
         console.error('Activity log error:', err.message);
     }
@@ -285,13 +285,16 @@ function clearGuestsTable() {
 function bulkInsertGuests(guests) {
     if (!guests || guests.length === 0) return;
 
-    const runTransaction = db.transaction((list) => {
-        for (const g of list) {
-            stmtInsertGuest.run(g.name, g.nickname, g.category, g.seat_plan);
+    db.exec('BEGIN TRANSACTION');
+    try {
+        for (const g of guests) {
+            stmtInsertGuest.run([g.name, g.nickname, g.category, g.seat_plan]);
         }
-    });
-
-    runTransaction(guests);
+        db.exec('COMMIT');
+    } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+    }
 }
 
 function notifyTableOccupationChange() {
@@ -382,14 +385,14 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     try {
-        const existingUser = db.prepare('SELECT id FROM system_users WHERE LOWER(username) = LOWER(?)').get(cleanUsername);
+        const existingUser = db.prepare('SELECT id FROM system_users WHERE LOWER(username) = LOWER(?)').get([cleanUsername]);
         if (existingUser) {
             return res.status(400).json({ success: false, error: 'Employee username already exists.' });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
         db.prepare('INSERT INTO system_users (username, password, role, created_at) VALUES (?, ?, ?, ?)')
-          .run(cleanUsername, hashedPassword, userRole, getPhilippineTime());
+          .run([cleanUsername, hashedPassword, userRole, getPhilippineTime()]);
 
         logActivity('Admin', `Created ${userRole} employee account: ${cleanUsername}`);
         return res.json({ success: true, message: `Employee account '${cleanUsername}' created successfully!` });
@@ -406,7 +409,7 @@ app.delete('/api/admin/users/:id', (req, res) => {
     }
 
     try {
-        const target = db.prepare('SELECT username FROM system_users WHERE id = ?').get(req.params.id);
+        const target = db.prepare('SELECT username FROM system_users WHERE id = ?').get([req.params.id]);
         if (!target) {
             return res.status(404).json({ success: false, error: 'User not found.' });
         }
@@ -414,7 +417,7 @@ app.delete('/api/admin/users/:id', (req, res) => {
             return res.status(400).json({ success: false, error: 'Cannot delete the default admin account.' });
         }
 
-        db.prepare('DELETE FROM system_users WHERE id = ?').run(req.params.id);
+        db.prepare('DELETE FROM system_users WHERE id = ?').run([req.params.id]);
         logActivity('Admin', `Deleted employee account: ${target.username}`);
         return res.json({ success: true });
     } catch (err) {
@@ -431,7 +434,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     try {
-        const user = db.prepare('SELECT * FROM system_users WHERE username = ?').get(username.trim());
+        const user = db.prepare('SELECT * FROM system_users WHERE username = ?').get([username.trim()]);
         if (!user) {
             return res.status(401).json({ success: false, error: 'Invalid username or password.' });
         }
@@ -498,7 +501,7 @@ app.post('/api/update-event-title', (req, res) => {
     try {
         const cfg = stmtGetConfig.get();
         const oldTitle = cfg ? cfg.event_title : 'WELCOME TO THE EVENT';
-        db.prepare('UPDATE event_config SET event_title = ? WHERE id = 1').run(newTitle);
+        db.prepare('UPDATE event_config SET event_title = ? WHERE id = 1').run([newTitle]);
 
         logActivity('Admin', `Changed event title from '${oldTitle}' to '${newTitle}'`);
         io.emit('guestListReload');
@@ -551,7 +554,7 @@ app.post('/api/user-profile', (req, res) => {
         const updatedRole = role ? role.trim() : (cfg?.user_role || 'Event Manager');
 
         db.prepare('UPDATE event_config SET user_name = ?, user_role = ? WHERE id = 1')
-          .run(updatedName, updatedRole);
+          .run([updatedName, updatedRole]);
 
         logActivity('Admin', 'Updated admin profile details');
         res.json({
@@ -574,7 +577,7 @@ app.post('/api/user-profile/upload', uploadProfilePic.single('file'), (req, res)
 
     try {
         const picUrl = `/uploads/${req.file.filename}`;
-        db.prepare('UPDATE event_config SET user_pic = ? WHERE id = 1').run(picUrl);
+        db.prepare('UPDATE event_config SET user_pic = ? WHERE id = 1').run([picUrl]);
         const cfg = stmtGetConfig.get();
 
         logActivity('Admin', 'Uploaded new profile picture');
@@ -598,7 +601,7 @@ io.on('connection', (socket) => {
     socket.on('checkIn', ({ id }) => {
         const checkInTimeStr = getPhilippineTime();
         try {
-            const res = stmtUpdateStatus.run('Checked-In', checkInTimeStr, id);
+            const res = stmtUpdateStatus.run(['Checked-In', checkInTimeStr, id]);
             if (res.changes > 0) {
                 io.emit('guestUpdated', { id, status: 'Checked-In', check_in_time: checkInTimeStr });
                 triggerRealtimeUpdates();
@@ -610,7 +613,7 @@ io.on('connection', (socket) => {
 
     socket.on('uncheckIn', ({ id }) => {
         try {
-            const res = stmtUpdateStatus.run('Not Checked-In', null, id);
+            const res = stmtUpdateStatus.run(['Not Checked-In', null, id]);
             if (res.changes > 0) {
                 io.emit('guestUpdated', { id, status: 'Not Checked-In', check_in_time: null });
                 triggerRealtimeUpdates();
@@ -669,10 +672,10 @@ app.post('/api/register', (req, res) => {
         });
 
         if (matchedGuest) {
-            stmtUpdateStatus.run('Checked-In', checkInTimeStr, matchedGuest.id);
+            stmtUpdateStatus.run(['Checked-In', checkInTimeStr, matchedGuest.id]);
 
             if (nickname && nickname.trim() !== '') {
-                db.prepare('UPDATE guests SET nickname = ? WHERE id = ?').run(nickname.trim(), matchedGuest.id);
+                db.prepare('UPDATE guests SET nickname = ? WHERE id = ?').run([nickname.trim(), matchedGuest.id]);
             }
 
             logActivity('Guest Self-Check-in', `Guest checked in: ${matchedGuest.name}`);
@@ -693,7 +696,7 @@ app.post('/api/register', (req, res) => {
         const result = db.prepare(`
             INSERT INTO guests (name, nickname, category, seat_plan, status, check_in_time)
             VALUES (?, ?, ?, ?, 'Checked-In', ?)
-        `).run(name.trim(), nickname || '', guestCategory, guestSeat, checkInTimeStr);
+        `).run([name.trim(), nickname || '', guestCategory, guestSeat, checkInTimeStr]);
 
         const newId = result.lastInsertRowid;
 
@@ -747,7 +750,7 @@ app.post('/api/guests', (req, res) => {
     const guestSeat = seat_plan || 'Unassigned';
 
     try {
-        const result = stmtInsertGuest.run(name, nickname || '', guestCategory, guestSeat);
+        const result = stmtInsertGuest.run([name, nickname || '', guestCategory, guestSeat]);
         const newId = result.lastInsertRowid;
 
         logActivity('Staff', `Added guest manually: ${name}`);
@@ -772,7 +775,7 @@ app.post('/api/guests/batch-checkin', (req, res) => {
     const params = [isCheckIn ? 'Checked-In' : 'Not Checked-In', checkInTimeStr, ...ids];
 
     try {
-        const result = db.prepare(sql).run(...params);
+        const result = db.prepare(sql).run(params);
         logActivity('Staff', `Batch updated ${ids.length} guest(s) to ${isCheckIn ? 'Checked-In' : 'Not Checked-In'}`);
         triggerRealtimeUpdates();
         res.json({ success: true, updatedCount: result.changes });
@@ -808,7 +811,7 @@ app.get('/api/table-occupation', (req, res) => {
 app.get('/api/table-guests/:tableName', (req, res) => {
     const tableName = req.params.tableName;
     try {
-        const rows = db.prepare(`SELECT * FROM guests WHERE seat_plan = ? ORDER BY name ASC`).all(tableName);
+        const rows = db.prepare(`SELECT * FROM guests WHERE seat_plan = ? ORDER BY name ASC`).all([tableName]);
         res.json({ table_name: tableName, guests: rows });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -854,7 +857,7 @@ app.post('/api/load-file', (req, res) => {
         const importedGuests = parseAndInsertExcel(filePath);
         clearGuestsTable();
         bulkInsertGuests(importedGuests);
-        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run(safeFileName);
+        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run([safeFileName]);
 
         logActivity('Admin', `Loaded file: ${safeFileName}`);
         triggerRealtimeUpdates();
@@ -884,7 +887,7 @@ app.delete('/api/recent-files/:fileName', (req, res) => {
 
     try {
         clearGuestsTable();
-        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run('');
+        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run(['']);
         logActivity('Admin', `Deleted file and cleared records: ${safeFileName}`);
         triggerRealtimeUpdates();
 
@@ -905,7 +908,7 @@ app.put('/api/guests/:id', (req, res) => {
     try {
         db.prepare(
             `UPDATE guests SET name = ?, nickname = ?, category = ?, seat_plan = ? WHERE id = ?`
-        ).run(name, nickname, category, seat_plan, guestId);
+        ).run([name, nickname, category, seat_plan, guestId]);
 
         logActivity('Staff', `Updated guest details: ${name}`);
         triggerRealtimeUpdates();
@@ -921,7 +924,7 @@ app.delete('/api/guests/:id', (req, res) => {
     }
 
     try {
-        stmtDeleteGuest.run(req.params.id);
+        stmtDeleteGuest.run([req.params.id]);
         logActivity('Admin', `Deleted guest ID: ${req.params.id}`);
         triggerRealtimeUpdates();
         res.json({ success: true });
@@ -959,7 +962,7 @@ app.post('/api/import', upload.single('file'), (req, res) => {
         const savePath = path.join(uploadDir, savedName);
         fs.writeFileSync(savePath, req.file.buffer);
 
-        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run(savedName);
+        db.prepare('UPDATE event_config SET active_file = ? WHERE id = 1').run([savedName]);
 
         logActivity('Admin', `Imported ${importedGuests.length} guests from ${req.file.originalname}`);
         triggerRealtimeUpdates();
