@@ -2,18 +2,258 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0f19">
     <title>Event Management - Guest Management</title>
-    <!-- Auth Guard: Redirect to Login if not authenticated -->
+    <!-- Auth Guard & Automatic Multi-Admin Workspace Isolation Headers -->
     <script>
-        if (!localStorage.getItem('userRole')) {
+        if (!localStorage.getItem('userRole') || !localStorage.getItem('username')) {
             window.location.replace('/Login.html');
         }
+        (function () {
+            const origFetch = window.fetch;
+            window.fetch = function (resource, init = {}) {
+                const headers = new Headers(init.headers || {});
+                const role = localStorage.getItem('userRole') || '';
+                const uname = localStorage.getItem('username') || '';
+                if (role && !headers.has('x-user-role')) headers.set('x-user-role', role);
+                if (uname && !headers.has('x-username')) headers.set('x-username', uname);
+                return origFetch(resource, { ...init, headers });
+            };
+        })();
     </script>
     <!-- Google Fonts & FontAwesome Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
+
+    <!-- PHONE-FRIENDLY RESPONSIVE OVERRIDES -->
+    <style>
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .header-badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-right-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 900px) {
+            .app-layout {
+                display: block !important;
+                width: 100% !important;
+            }
+
+            .sidebar {
+                position: fixed !important;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                width: 275px !important;
+                max-width: 82vw !important;
+                height: 100dvh !important;
+                z-index: 1001 !important;
+                transform: translateX(-105%);
+                transition: transform 0.25s ease-in-out !important;
+                overflow-y: auto !important;
+                padding-bottom: max(20px, env(safe-area-inset-bottom)) !important;
+            }
+
+            .sidebar.open,
+            .sidebar.active {
+                transform: translateX(0) !important;
+            }
+
+            .sidebar-overlay {
+                position: fixed !important;
+                inset: 0 !important;
+                background: rgba(0, 0, 0, 0.6) !important;
+                backdrop-filter: blur(2px);
+                z-index: 1000 !important;
+                display: none;
+            }
+
+            .sidebar-overlay.active,
+            .sidebar-overlay.open {
+                display: block !important;
+            }
+
+            .mobile-sidebar-toggle {
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                width: 42px;
+                height: 42px;
+                border-radius: 10px;
+                flex-shrink: 0;
+                cursor: pointer;
+            }
+
+            .main-content {
+                margin-left: 0 !important;
+                width: 100% !important;
+                padding: 12px !important;
+            }
+
+            .header {
+                padding: 12px !important;
+                border-radius: 14px;
+                margin-bottom: 14px;
+            }
+
+            .header-container {
+                flex-wrap: wrap !important;
+                gap: 10px !important;
+                align-items: center !important;
+            }
+
+            .header-title-group {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                gap: 8px !important;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            #mainTitle {
+                font-size: 1.2rem !important;
+                margin: 0 !important;
+            }
+
+            #ngrokStatusBadge,
+            #phLiveClock,
+            #socketStatusBadge {
+                margin-left: 0 !important;
+                font-size: 11px !important;
+                padding: 4px 9px !important;
+            }
+
+            .user-info-text {
+                display: none !important;
+            }
+
+            .stats-container {
+                grid-template-columns: 1fr !important;
+                gap: 10px !important;
+                margin-bottom: 14px !important;
+            }
+
+            .stat-card {
+                padding: 14px 16px !important;
+            }
+
+            .table-wrapper-card {
+                padding: 12px !important;
+                border-radius: 14px !important;
+            }
+
+            .controls {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 8px !important;
+            }
+
+            .controls-left,
+            .controls-right {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 8px !important;
+                width: 100% !important;
+            }
+
+            .controls .btn {
+                flex: 1 1 auto;
+                justify-content: center;
+                min-height: 44px;
+                font-size: 0.88rem;
+            }
+
+            .filter-row {
+                display: grid !important;
+                grid-template-columns: 1fr !important;
+                gap: 8px !important;
+            }
+
+            /* 16px prevents automatic zoom on iOS & Android */
+            .search-input,
+            .filter-select,
+            .form-control,
+            .self-input {
+                font-size: 16px !important;
+                min-height: 44px !important;
+            }
+
+            .main-guest-table {
+                min-width: 640px;
+            }
+
+            .main-guest-table th,
+            .main-guest-table td {
+                padding: 10px 8px !important;
+                font-size: 0.84rem !important;
+            }
+
+            .main-guest-table .btn {
+                min-height: 36px;
+                padding: 6px 10px !important;
+            }
+
+            .seating-header-container {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 12px !important;
+            }
+
+            .main-occupation-grid {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+
+            .modal-overlay {
+                padding: 12px !important;
+                align-items: flex-end !important;
+            }
+
+            .modal-content {
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: 90dvh !important;
+                overflow-y: auto !important;
+                border-radius: 18px 18px 12px 12px !important;
+                padding: 20px 16px !important;
+                margin: 0 !important;
+            }
+
+            .modal-actions {
+                display: flex !important;
+                gap: 8px !important;
+            }
+
+            .modal-actions .btn {
+                flex: 1;
+                min-height: 44px;
+                justify-content: center;
+            }
+        }
+    </style>
 </head>
 <body class="dark-theme">
 
@@ -95,24 +335,26 @@
                         </button>
                         <h1 id="mainTitle">Dashboard</h1>
                         
-                        <!-- REAL-TIME SOCKET CONNECTION BADGE -->
-                        <div id="socketStatusBadge" class="connection-status status-connected" title="Socket.IO Real-Time Sync">
-                            <span class="status-dot"></span> <span id="socketStatusText">Live Updates Active</span>
-                        </div>
+                        <div class="header-badges-row">
+                            <!-- REAL-TIME SOCKET CONNECTION BADGE -->
+                            <div id="socketStatusBadge" class="connection-status status-connected" title="Socket.IO Real-Time Sync">
+                                <span class="status-dot"></span> <span id="socketStatusText">Live Updates Active</span>
+                            </div>
 
-                        <!-- PUBLIC LINK BADGE & COPY LINK BUTTON -->
-                        <div id="ngrokStatusBadge" class="connection-status status-connected" style="background: rgba(22, 163, 74, 0.15); border: 1px solid #16a34a; color: #4ade80; display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 20px; font-size: 12px; margin-left: 10px;">
-                            <i class="fa-solid fa-globe"></i>
-                            <span id="ngrokUrlText">Public Link Active</span>
-                            <button type="button" id="btnCopyPublicLink" style="background: #16a34a; color: #ffffff; border: none; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; transition: background 0.2s;" title="Copy Self-Registration URL">
-                                <i class="fa-solid fa-copy"></i> Copy Link
-                            </button>
-                        </div>
+                            <!-- PUBLIC LINK BADGE & COPY LINK BUTTON -->
+                            <div id="ngrokStatusBadge" class="connection-status status-connected" style="background: rgba(22, 163, 74, 0.15); border: 1px solid #16a34a; color: #4ade80; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 12px;">
+                                <i class="fa-solid fa-globe"></i>
+                                <span id="ngrokUrlText">Public Link Active</span>
+                                <button type="button" id="btnCopyPublicLink" style="background: #16a34a; color: #ffffff; border: none; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; transition: background 0.2s;" title="Copy Self-Registration URL">
+                                    <i class="fa-solid fa-copy"></i> Copy Link
+                                </button>
+                            </div>
 
-                        <!-- REAL-TIME PHILIPPINE STANDARD TIME (PST / Asia/Manila) CLOCK -->
-                        <div id="phLiveClock" style="background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.45); color: #facc15; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-left: 8px; letter-spacing: 0.3px;" title="Philippine Standard Time (Asia/Manila)">
-                            <i class="fa-regular fa-clock"></i>
-                            <span id="phClockText"></span>
+                            <!-- REAL-TIME PHILIPPINE STANDARD TIME (PST / Asia/Manila) CLOCK -->
+                            <div id="phLiveClock" style="background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.45); color: #facc15; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; letter-spacing: 0.2px;" title="Philippine Standard Time (Asia/Manila)">
+                                <i class="fa-regular fa-clock"></i>
+                                <span id="phClockText"></span>
+                            </div>
                         </div>
                         <script>
                             (function () {
@@ -168,7 +410,7 @@
                         </script>
                     </div>
 
-                    <div style="display: flex; align-items: center; gap: 16px;">
+                    <div class="header-right-actions">
                         <!-- USER PROFILE WIDGET (Admin Only) -->
                         <div class="user-profile-widget admin-only" id="userProfileWidget">
                             <label for="userProfileFileInput" class="user-avatar-wrapper" id="btnTriggerProfileUpload" title="I-click para palitan ang litrato" style="cursor: pointer;">
@@ -479,7 +721,7 @@
             <form id="createEmployeeForm">
                 <div class="form-group">
                     <label for="empUsername">Employee Username *</label>
-                    <input type="text" id="empUsername" class="form-control" required placeholder="e.g. juan.delacruz" autocomplete="off" />
+                    <input type="text" id="empUsername" class="form-control" required placeholder="e.g. juan.delacruz" autocapitalize="none" autocomplete="off" />
                 </div>
                 <div class="form-group">
                     <label for="empRole">Account Role *</label>
@@ -626,16 +868,39 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="app.js"></script>
 
-    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS & WORKSPACE PERSISTENCE -->
+    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS, MOBILE SIDEBAR & ISOLATED WORKSPACE PERSISTENCE -->
     <script>
         let activityLogsCache = [];
+        const currentUsername = (localStorage.getItem('username') || 'admin').trim();
 
         /* ==========================================
-           ADMIN WORKSPACE PERSISTENCE ACROSS LOGOUT
+           MOBILE SIDEBAR DRAWER CONTROLS
            ========================================== */
-        const WORKSPACE_PANEL_KEY = 'ems_admin_active_panel';
-        const WORKSPACE_SCROLL_KEY = 'ems_admin_scroll_y';
-        const WORKSPACE_STATE_KEY = 'ems_admin_workspace_filters';
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('appSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const toggleBtn = document.getElementById('btnToggleSidebar');
+            if (sidebar) sidebar.classList.remove('open', 'active');
+            if (overlay) overlay.classList.remove('open', 'active');
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('appSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const toggleBtn = document.getElementById('btnToggleSidebar');
+            if (!sidebar) return;
+            const isOpen = sidebar.classList.toggle('open');
+            if (overlay) overlay.classList.toggle('open', isOpen);
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isOpen));
+        }
+
+        /* ==========================================
+           ISOLATED WORKSPACE PERSISTENCE PER ACCOUNT
+           ========================================== */
+        const WORKSPACE_PANEL_KEY = `ems_active_panel_${currentUsername.toLowerCase()}`;
+        const WORKSPACE_SCROLL_KEY = `ems_scroll_y_${currentUsername.toLowerCase()}`;
+        const WORKSPACE_STATE_KEY = `ems_workspace_filters_${currentUsername.toLowerCase()}`;
 
         function saveWorkspaceFilters() {
             const state = {
@@ -679,6 +944,7 @@
 
         function setActiveDashboardPanel(panelKey) {
             localStorage.setItem(WORKSPACE_PANEL_KEY, panelKey);
+            closeMobileSidebar();
 
             const views = {
                 dashboard: document.getElementById("mainDashboardView"),
@@ -722,9 +988,7 @@
             tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px;">Loading activity logs...</td></tr>`;
 
             try {
-                const res = await fetch("/api/admin/logs", {
-                    headers: { "x-user-role": userRole }
-                });
+                const res = await fetch("/api/admin/logs");
 
                 if (!res.ok) {
                     tbody.innerHTML = `<tr><td colspan="3" class="text-center" style="padding: 24px; color: #ef4444;">Unable to load activity logs.</td></tr>`;
@@ -819,9 +1083,7 @@
             tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 24px;">Loading employee accounts...</td></tr>`;
 
             try {
-                const res = await fetch("/api/admin/users", {
-                    headers: { "x-user-role": userRole }
-                });
+                const res = await fetch("/api/admin/users");
                 const data = await res.json();
                 const users = data.users || [];
 
@@ -831,12 +1093,12 @@
                 }
 
                 tbody.innerHTML = users.map(u => {
-                    const isDefaultAdmin = u.username.toLowerCase() === "admin";
+                    const isPrimaryOwner = u.username.toLowerCase() === currentUsername.toLowerCase() || u.username.toLowerCase() === "admin";
                     const roleBadge = u.role === "admin"
                         ? `<span class="badge badge-vip">ADMIN</span>`
                         : `<span class="badge badge-guest">EMPLOYEE</span>`;
                     const editBtn = `<button type="button" class="btn btn-edit" onclick="openEditEmployeeModal(${u.id}, '${escapeLogHtml(u.username)}', '${escapeLogHtml(u.role)}')" title="Edit Password / Role"><i class="fa-solid fa-pen-to-square"></i></button>`;
-                    const deleteBtn = isDefaultAdmin
+                    const deleteBtn = isPrimaryOwner
                         ? ``
                         : `<button type="button" class="btn btn-delete" onclick="deleteEmployeeAccount(${u.id}, '${escapeLogHtml(u.username)}')" title="Delete Account"><i class="fa-solid fa-trash"></i></button>`;
 
@@ -863,7 +1125,7 @@
             document.getElementById("editEmpId").value = id;
             document.getElementById("editEmpUsername").value = username;
             roleSelect.value = role || "user";
-            roleSelect.disabled = (username.toLowerCase() === "admin");
+            roleSelect.disabled = (username.toLowerCase() === currentUsername.toLowerCase() || username.toLowerCase() === "admin");
             document.getElementById("editEmpPassword").value = "";
             document.getElementById("editEmpConfirmPassword").value = "";
             if (feedback) feedback.style.display = "none";
@@ -879,8 +1141,7 @@
 
             try {
                 const res = await fetch(`/api/admin/users/${id}`, {
-                    method: "DELETE",
-                    headers: { "x-user-role": userRole }
+                    method: "DELETE"
                 });
                 if (res.ok) {
                     loadEmployeeAccounts();
@@ -895,6 +1156,18 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             const userRole = (localStorage.getItem("userRole") || "user").toLowerCase();
+
+            // Display logged-in username in sidebar immediately
+            const sidebarNameEl = document.getElementById("sidebarUserNameDisplay");
+            const sidebarPlaceholderEl = document.getElementById("sidebarAvatarPlaceholder");
+            if (sidebarNameEl && currentUsername) sidebarNameEl.textContent = currentUsername;
+            if (sidebarPlaceholderEl && currentUsername) sidebarPlaceholderEl.textContent = currentUsername.charAt(0).toUpperCase();
+
+            // Mobile Sidebar Toggle & Backdrop
+            const btnToggleSidebar = document.getElementById("btnToggleSidebar");
+            const sidebarOverlay = document.getElementById("sidebarOverlay");
+            if (btnToggleSidebar) btnToggleSidebar.addEventListener("click", toggleMobileSidebar);
+            if (sidebarOverlay) sidebarOverlay.addEventListener("click", closeMobileSidebar);
 
             if (userRole !== "admin") {
                 document.querySelectorAll(".admin-only").forEach(el => {
@@ -957,10 +1230,7 @@
                     try {
                         const res = await fetch("/api/auth/register", {
                             method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "x-user-role": userRole
-                            },
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ username, role, password })
                         });
 
@@ -1024,10 +1294,7 @@
                     try {
                         const res = await fetch(`/api/admin/users/${id}`, {
                             method: "PUT",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "x-user-role": userRole
-                            },
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ role, password })
                         });
 
@@ -1083,7 +1350,7 @@
                 }
             });
 
-            // Restore the Admin's last active view, filters, and scroll position on login/reload
+            // Restore this specific Admin's last active view, filters, and scroll position on login/reload
             const savedPanel = localStorage.getItem(WORKSPACE_PANEL_KEY);
             if (savedPanel && (userRole === 'admin' || (savedPanel !== 'logs' && savedPanel !== 'users'))) {
                 setActiveDashboardPanel(savedPanel);
@@ -1098,6 +1365,12 @@
                 btnLogout.addEventListener("click", () => {
                     saveWorkspaceFilters();
                     localStorage.setItem(WORKSPACE_SCROLL_KEY, String(window.scrollY || 0));
+
+                    fetch('/api/logout', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: currentUsername })
+                    }).catch(() => {});
 
                     localStorage.removeItem("userRole");
                     localStorage.removeItem("username");
