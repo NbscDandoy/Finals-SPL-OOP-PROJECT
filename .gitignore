@@ -4,4 +4,5 @@ events.db-wal
 events.db-shm
 uploads/*
 !uploads/.gitkeep
-.env
+.envevents.db*
+node_modules/
