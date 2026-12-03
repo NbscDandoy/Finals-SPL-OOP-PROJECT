@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin & Staff Registration - Events Management</title>
+    <title>Admin Account Registration - Events Management</title>
     <!-- Google Fonts & FontAwesome -->
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -68,6 +68,18 @@
             font-size: 0.85rem;
             color: #94a3b8;
             margin-top: 6px;
+        }
+
+        .notice-box {
+            background-color: rgba(212, 175, 55, 0.08);
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 24px;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: #cbd5e1;
+            text-align: center;
         }
 
         .form-group {
@@ -178,62 +190,96 @@
             color: #b8975a;
             text-decoration: underline;
         }
+
+        .hidden {
+            display: none;
+        }
     </style>
 </head>
 <body>
 
     <div class="register-card">
-        <div class="register-header">
-            <div class="register-icon">
-                <i class="fa-solid fa-user-shield"></i>
+        <!-- Shown if NOT logged in as Admin -->
+        <div id="unauthorizedSection" class="hidden">
+            <div class="register-header">
+                <div class="register-icon">
+                    <i class="fa-solid fa-user-lock"></i>
+                </div>
+                <h1 class="register-title">Admin Access Only</h1>
+                <p class="register-subtitle">Administrator login required to register accounts</p>
             </div>
-            <h1 class="register-title">Admin Registration</h1>
-            <p class="register-subtitle">Create a new Admin or Staff system account</p>
+
+            <div class="notice-box">
+                Only logged-in System Administrators can create new Admin or Staff accounts. Please sign in with an Admin account first.
+            </div>
+
+            <a href="/login.html" class="btn-action">
+                <i class="fa-solid fa-right-to-bracket"></i> Go to Admin Login
+            </a>
+
+            <div class="links-footer">
+                <p>Attending as an event guest? <a href="/register.html" class="gold-link">Guest Self Check-In</a></p>
+            </div>
         </div>
 
-        <div id="statusMsg" class="status-msg"></div>
-
-        <form id="adminRegisterForm">
-            <div class="form-group">
-                <label for="username">Username</label>
-                <input type="text" id="username" class="form-control" placeholder="Enter username" required autocomplete="off">
+        <!-- Shown ONLY when logged in as Admin -->
+        <div id="adminFormSection" class="hidden">
+            <div class="register-header">
+                <div class="register-icon">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h1 class="register-title">Register System Account</h1>
+                <p class="register-subtitle">Create a new Admin or Employee account</p>
             </div>
 
-            <div class="form-group">
-                <label for="role">Account Role</label>
-                <select id="role" class="form-control">
-                    <option value="admin" selected>Admin (Full Access)</option>
-                    <option value="user">Employee / Staff (Check-In Access)</option>
-                </select>
+            <div id="statusMsg" class="status-msg"></div>
+
+            <form id="adminRegisterForm">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" class="form-control" placeholder="Enter username" required autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="role">Account Role</label>
+                    <select id="role" class="form-control">
+                        <option value="admin" selected>Admin (Full Access)</option>
+                        <option value="user">Employee / Staff (Check-In Access)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" class="form-control" placeholder="Create password" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm Password</label>
+                    <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm password" required>
+                </div>
+
+                <button type="submit" id="submitBtn" class="btn-action">
+                    <i class="fa-solid fa-user-plus"></i> Create Account
+                </button>
+            </form>
+
+            <div class="links-footer">
+                <p><a href="/index.html" class="gold-link"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a></p>
             </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" class="form-control" placeholder="Create password" required>
-            </div>
-
-            <div class="form-group">
-                <label for="confirmPassword">Confirm Password</label>
-                <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm password" required>
-            </div>
-
-            <div class="form-group">
-                <label for="adminSecret">Admin Authorization Key</label>
-                <input type="password" id="adminSecret" class="form-control" placeholder="Enter Admin Registration Key" required>
-            </div>
-
-            <button type="submit" id="submitBtn" class="btn-action">
-                <i class="fa-solid fa-user-plus"></i> Register Account
-            </button>
-        </form>
-
-        <div class="links-footer">
-            <p>Already have an account? <a href="/login.html" class="gold-link">Sign In Here</a></p>
-            <p>Attending as an event guest? <a href="/register.html" class="gold-link">Guest Self Check-In</a></p>
         </div>
     </div>
 
     <script>
+        const currentRole = (localStorage.getItem('userRole') || sessionStorage.getItem('userRole') || '').toLowerCase();
+        const unauthorizedSection = document.getElementById('unauthorizedSection');
+        const adminFormSection = document.getElementById('adminFormSection');
+
+        if (currentRole === 'admin') {
+            adminFormSection.classList.remove('hidden');
+        } else {
+            unauthorizedSection.classList.remove('hidden');
+        }
+
         const form = document.getElementById('adminRegisterForm');
         const statusMsg = document.getElementById('statusMsg');
         const submitBtn = document.getElementById('submitBtn');
@@ -250,7 +296,6 @@
             const role = document.getElementById('role').value;
             const password = document.getElementById('password').value;
             const confirmPassword = document.getElementById('confirmPassword').value;
-            const adminSecret = document.getElementById('adminSecret').value.trim();
 
             if (!username || !password) {
                 return showMessage('Please enter both username and password.', 'error');
@@ -265,10 +310,9 @@
             }
 
             submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Registering...';
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating...';
 
             try {
-                const currentRole = localStorage.getItem('userRole') || sessionStorage.getItem('userRole') || '';
                 const response = await fetch('/api/auth/register', {
                     method: 'POST',
                     headers: {
@@ -278,19 +322,15 @@
                     body: JSON.stringify({
                         username,
                         role,
-                        password,
-                        adminSecret
+                        password
                     })
                 });
 
                 const data = await response.json();
 
                 if (response.ok && data.success) {
-                    showMessage(data.message || 'Account registered! Redirecting to login...', 'success');
+                    showMessage(data.message || 'Account created successfully!', 'success');
                     form.reset();
-                    setTimeout(() => {
-                        window.location.href = '/login.html';
-                    }, 1500);
                 } else {
                     showMessage(data.error || 'Registration failed.', 'error');
                 }
@@ -298,7 +338,7 @@
                 showMessage('Network error. Please try again.', 'error');
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Register Account';
+                submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
             }
         });
     </script>
