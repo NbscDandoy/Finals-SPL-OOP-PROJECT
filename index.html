@@ -102,6 +102,12 @@
                                 <i class="fa-solid fa-copy"></i> Copy Link
                             </button>
                         </div>
+
+                        <!-- REAL-TIME PHILIPPINE STANDARD TIME (PST / Asia/Manila) CLOCK -->
+                        <div id="phLiveClock" style="background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.45); color: #facc15; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-left: 8px; letter-spacing: 0.3px;" title="Philippine Standard Time (Asia/Manila)">
+                            <i class="fa-regular fa-clock"></i>
+                            <span id="phClockText">Loading PH Time...</span>
+                        </div>
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 16px;">
@@ -525,9 +531,93 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="app.js"></script>
 
-    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS & ROLE HANDLER -->
+    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS, LIVE PH CLOCK & WORKSPACE PERSISTENCE -->
     <script>
         let activityLogsCache = [];
+        let phServerOffsetMs = 0;
+
+        /* ==========================================
+           1. REAL-TIME PHILIPPINE STANDARD TIME CLOCK
+           ========================================== */
+        async function syncPhilippineTime() {
+            try {
+                const t0 = Date.now();
+                const res = await fetch('/api/ph-time');
+                const data = await res.json();
+                if (data.success && data.iso) {
+                    const t1 = Date.now();
+                    const serverNow = new Date(data.iso).getTime() + ((t1 - t0) / 2);
+                    phServerOffsetMs = serverNow - t1;
+                }
+            } catch (err) {
+                // Falls back cleanly to local device clock formatted in Asia/Manila
+            }
+        }
+
+        function renderPhilippineClock() {
+            const clockEl = document.getElementById('phClockText');
+            if (!clockEl) return;
+
+            const phNow = new Date(Date.now() + phServerOffsetMs);
+            const datePart = phNow.toLocaleDateString('en-US', {
+                timeZone: 'Asia/Manila',
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+            });
+            const timePart = phNow.toLocaleTimeString('en-US', {
+                timeZone: 'Asia/Manila',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+
+            clockEl.textContent = `${datePart} • ${timePart} PST`;
+        }
+
+        syncPhilippineTime();
+        renderPhilippineClock();
+        setInterval(renderPhilippineClock, 1000);
+        setInterval(syncPhilippineTime, 60000);
+
+        /* ==========================================
+           2. ADMIN WORKSPACE PERSISTENCE ACROSS LOGOUT
+           ========================================== */
+        const WORKSPACE_PANEL_KEY = 'ems_admin_active_panel';
+        const WORKSPACE_SCROLL_KEY = 'ems_admin_scroll_y';
+        const WORKSPACE_STATE_KEY = 'ems_admin_workspace_filters';
+
+        function saveWorkspaceFilters() {
+            const state = {
+                search: document.getElementById('search')?.value || '',
+                filterCategory: document.getElementById('filterCategory')?.value || '',
+                filterTable: document.getElementById('filterTable')?.value || '',
+                sortBy: document.getElementById('sortBy')?.value || 'name-asc',
+                searchLogs: document.getElementById('searchLogs')?.value || '',
+                filterLogUser: document.getElementById('filterLogUser')?.value || ''
+            };
+            localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(state));
+        }
+
+        function restoreWorkspaceFilters() {
+            try {
+                const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
+                if (!raw) return;
+                const state = JSON.parse(raw);
+
+                const fields = ['search', 'filterCategory', 'filterTable', 'sortBy', 'searchLogs', 'filterLogUser'];
+                fields.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && state[id] !== undefined && state[id] !== '') {
+                        el.value = state[id];
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            } catch (e) {}
+        }
 
         function escapeLogHtml(str) {
             if (str === null || str === undefined) return "";
@@ -540,6 +630,8 @@
         }
 
         function setActiveDashboardPanel(panelKey) {
+            localStorage.setItem(WORKSPACE_PANEL_KEY, panelKey);
+
             const views = {
                 dashboard: document.getElementById("mainDashboardView"),
                 tables: document.getElementById("mainTablesView"),
@@ -561,7 +653,11 @@
             if (navBtns[panelKey]) navBtns[panelKey].classList.add("active");
 
             const mainTitle = document.getElementById("mainTitle");
-            if (panelKey === "logs") {
+            if (panelKey === "dashboard") {
+                if (mainTitle) mainTitle.textContent = "Dashboard";
+            } else if (panelKey === "tables") {
+                if (mainTitle) mainTitle.textContent = "Seating Capacity Overview";
+            } else if (panelKey === "logs") {
                 if (mainTitle) mainTitle.textContent = "Activity Logs";
                 loadActivityLogs();
             } else if (panelKey === "users") {
@@ -825,28 +921,56 @@
             if (btnNavLogs) btnNavLogs.addEventListener("click", () => setActiveDashboardPanel("logs"));
             if (btnNavUsers) btnNavUsers.addEventListener("click", () => setActiveDashboardPanel("users"));
             if (btnNavDashboard) {
-                btnNavDashboard.addEventListener("click", () => {
-                    document.getElementById("mainActivityLogsView")?.classList.add("hidden");
-                    document.getElementById("mainUsersView")?.classList.add("hidden");
-                    btnNavLogs?.classList.remove("active");
-                    btnNavUsers?.classList.remove("active");
-                });
+                btnNavDashboard.addEventListener("click", () => setActiveDashboardPanel("dashboard"));
             }
             if (btnNavTables) {
-                btnNavTables.addEventListener("click", () => {
-                    document.getElementById("mainActivityLogsView")?.classList.add("hidden");
-                    document.getElementById("mainUsersView")?.classList.add("hidden");
-                    btnNavLogs?.classList.remove("active");
-                    btnNavUsers?.classList.remove("active");
-                });
+                btnNavTables.addEventListener("click", () => setActiveDashboardPanel("tables"));
             }
             if (btnRefreshLogs) btnRefreshLogs.addEventListener("click", loadActivityLogs);
-            if (searchLogs) searchLogs.addEventListener("input", applyLogFilters);
-            if (filterLogUser) filterLogUser.addEventListener("change", applyLogFilters);
+            if (searchLogs) {
+                searchLogs.addEventListener("input", () => {
+                    applyLogFilters();
+                    saveWorkspaceFilters();
+                });
+            }
+            if (filterLogUser) {
+                filterLogUser.addEventListener("change", () => {
+                    applyLogFilters();
+                    saveWorkspaceFilters();
+                });
+            }
+
+            // Persist guest table search, category, table, and sort selections automatically
+            ['search', 'filterCategory', 'filterTable', 'sortBy'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', saveWorkspaceFilters);
+                    el.addEventListener('change', saveWorkspaceFilters);
+                }
+            });
+
+            // Restore the Admin's last active view, filters, and scroll position on login/reload
+            const savedPanel = localStorage.getItem(WORKSPACE_PANEL_KEY);
+            if (savedPanel && (userRole === 'admin' || (savedPanel !== 'logs' && savedPanel !== 'users'))) {
+                setActiveDashboardPanel(savedPanel);
+            }
+            setTimeout(() => {
+                restoreWorkspaceFilters();
+                const savedScroll = parseInt(localStorage.getItem(WORKSPACE_SCROLL_KEY) || '0', 10);
+                if (savedScroll > 0) window.scrollTo(0, savedScroll);
+            }, 350);
 
             if (btnLogout) {
                 btnLogout.addEventListener("click", () => {
+                    // Save current workspace filters and scroll position before logging out
+                    saveWorkspaceFilters();
+                    localStorage.setItem(WORKSPACE_SCROLL_KEY, String(window.scrollY || 0));
+
+                    // Remove ONLY authentication credentials so workspace & database state resume on next login
                     localStorage.removeItem("userRole");
+                    localStorage.removeItem("username");
+                    sessionStorage.removeItem("userRole");
+                    sessionStorage.removeItem("username");
                 });
             }
         });

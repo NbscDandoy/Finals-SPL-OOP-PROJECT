@@ -377,7 +377,7 @@ app.get('/api/admin/users', (req, res) => {
 // Create a new Employee / Staff or Admin account (Admin Only)
 app.post('/api/auth/register', async (req, res) => {
     if (!isAdminRequest(req)) {
-        return res.status(403).json({ success: false, error: 'Unauthorized. Only Admins can create employee accounts.' });
+        return res.status(403).json({ success: false, error: 'Unauthorized. Only Admins can create accounts.' });
     }
 
     const { username, role, password } = req.body || {};
@@ -396,15 +396,15 @@ app.post('/api/auth/register', async (req, res) => {
     try {
         const existingUser = db.prepare('SELECT id FROM system_users WHERE LOWER(username) = LOWER(?)').get([cleanUsername]);
         if (existingUser) {
-            return res.status(400).json({ success: false, error: 'Employee username already exists.' });
+            return res.status(400).json({ success: false, error: 'Username already exists.' });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
         db.prepare('INSERT INTO system_users (username, password, role, created_at) VALUES (?, ?, ?, ?)')
           .run([cleanUsername, hashedPassword, userRole, getPhilippineTime()]);
 
-        logActivity('Admin', `Created ${userRole} employee account: ${cleanUsername}`);
-        return res.json({ success: true, message: `Employee account '${cleanUsername}' created successfully!` });
+        logActivity('Admin', `Created ${userRole} account: ${cleanUsername}`);
+        return res.json({ success: true, message: `${userRole.toUpperCase()} account '${cleanUsername}' created successfully!` });
     } catch (err) {
         console.error('Auth registration error:', err.message);
         return res.status(500).json({ success: false, error: 'Server error during account creation.' });
@@ -427,7 +427,7 @@ app.delete('/api/admin/users/:id', (req, res) => {
         }
 
         db.prepare('DELETE FROM system_users WHERE id = ?').run([req.params.id]);
-        logActivity('Admin', `Deleted employee account: ${target.username}`);
+        logActivity('Admin', `Deleted account: ${target.username}`);
         return res.json({ success: true });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
@@ -486,8 +486,33 @@ app.get('/api/admin/logs', (req, res) => {
 });
 
 /* ==========================================
-   EVENT INFO, QR CODE & USER PROFILE ROUTES
+   PHILIPPINE TIME, EVENT INFO, QR & PROFILE
    ========================================== */
+app.get('/api/ph-time', (req, res) => {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('en-US', {
+        timeZone: 'Asia/Manila',
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+    const timeStr = now.toLocaleTimeString('en-US', {
+        timeZone: 'Asia/Manila',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+    });
+    res.json({
+        success: true,
+        iso: now.toISOString(),
+        date: dateStr,
+        time: timeStr,
+        full: `${dateStr} • ${timeStr} PST`
+    });
+});
+
 app.get('/api/event-info', (req, res) => {
     try {
         const cfg = stmtGetConfig.get();
