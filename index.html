@@ -55,6 +55,24 @@
             -webkit-overflow-scrolling: touch;
         }
 
+        .btn-emp-edit {
+            background: #0284c7 !important;
+            border: 1px solid #38bdf8 !important;
+            color: #ffffff !important;
+            padding: 6px 10px !important;
+            border-radius: 6px !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: background 0.2s ease, transform 0.15s ease;
+        }
+
+        .btn-emp-edit:hover {
+            background: #0369a1 !important;
+            transform: translateY(-1px);
+        }
+
         @media (max-width: 900px) {
             .app-layout {
                 display: block !important;
@@ -747,7 +765,7 @@
         </div>
     </div>
 
-    <!-- Edit Employee Account Modal (Admin Only) -->
+    <!-- Edit Employee Account Modal (Admin Only - Separate from Guest Edit) -->
     <div id="editEmployeeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editEmployeeModalTitle">
         <div class="modal-content">
             <div class="modal-header">
@@ -1097,7 +1115,7 @@
                     const roleBadge = u.role === "admin"
                         ? `<span class="badge badge-vip">ADMIN</span>`
                         : `<span class="badge badge-guest">EMPLOYEE</span>`;
-                    const editBtn = `<button type="button" class="btn btn-edit" onclick="openEditEmployeeModal(${u.id}, '${escapeLogHtml(u.username)}', '${escapeLogHtml(u.role)}')" title="Edit Password / Role"><i class="fa-solid fa-pen-to-square"></i></button>`;
+                    const editBtn = `<button type="button" class="btn btn-emp-edit" onclick="openEditEmployeeModal(${u.id}, '${escapeLogHtml(u.username)}', '${escapeLogHtml(u.role)}')" title="Edit Employee Account"><i class="fa-solid fa-user-pen"></i></button>`;
                     const deleteBtn = isPrimaryOwner
                         ? ``
                         : `<button type="button" class="btn btn-delete" onclick="deleteEmployeeAccount(${u.id}, '${escapeLogHtml(u.username)}')" title="Delete Account"><i class="fa-solid fa-trash"></i></button>`;
@@ -1107,7 +1125,7 @@
                             <td><strong>${escapeLogHtml(u.username)}</strong></td>
                             <td>${roleBadge}</td>
                             <td style="font-size: 0.85rem; opacity: 0.85;">${escapeLogHtml(u.created_at || "-")}</td>
-                            <td class="text-center" style="display: flex; justify-content: center; gap: 6px;">${editBtn}${deleteBtn}</td>
+                            <td class="text-center" style="display: flex; justify-content: center; align-items: center; gap: 8px;">${editBtn}${deleteBtn}</td>
                         </tr>
                     `;
                 }).join("");
