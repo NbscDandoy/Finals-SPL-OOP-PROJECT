@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>System Login - Events Management</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0f19">
+    <title>System Login & Admin Registration - Events Management</title>
     <!-- Google Fonts & FontAwesome -->
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -13,6 +14,7 @@
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
@@ -23,27 +25,28 @@
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            padding: 16px;
+            min-height: 100dvh;
+            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
         }
 
         .login-card {
             background-color: #151c2c;
             border: 1px solid rgba(212, 175, 55, 0.3);
             border-radius: 20px;
-            padding: 40px 32px;
+            padding: 34px 28px;
             width: 100%;
-            max-width: 400px;
+            max-width: 410px;
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
             text-align: center;
         }
 
         .login-header {
-            margin-bottom: 28px;
+            margin-bottom: 20px;
         }
 
         .login-icon {
-            width: 54px;
-            height: 54px;
+            width: 56px;
+            height: 56px;
             border-radius: 50%;
             background: rgba(212, 175, 55, 0.15);
             color: #d4af37;
@@ -58,26 +61,60 @@
         .login-title {
             color: #d4af37;
             font-family: 'Cinzel', serif;
-            font-size: 1.4rem;
+            font-size: 1.35rem;
             font-weight: 700;
             letter-spacing: 1px;
             text-transform: uppercase;
         }
 
         .login-subtitle {
-            font-size: 0.82rem;
+            font-size: 0.84rem;
             color: #94a3b8;
             margin-top: 4px;
         }
 
+        /* Tab Switcher inside Login Card */
+        .auth-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background-color: #0b0f19;
+            border: 1px solid #2a364f;
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 20px;
+            gap: 4px;
+        }
+
+        .auth-tab-btn {
+            min-height: 40px;
+            border: none;
+            border-radius: 9px;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .auth-tab-btn.active {
+            background: linear-gradient(135deg, #d4af37 0%, #b8975a 100%);
+            color: #111726;
+            font-weight: 700;
+        }
+
+        .auth-panel.hidden {
+            display: none;
+        }
+
         .form-group {
-            margin-bottom: 16px;
+            margin-bottom: 15px;
             text-align: left;
         }
 
         .form-label {
             display: block;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 600;
             color: #94a3b8;
             margin-bottom: 6px;
@@ -95,32 +132,41 @@
             position: absolute;
             left: 14px;
             color: #64748b;
-            font-size: 0.95rem;
+            font-size: 1rem;
+            pointer-events: none;
         }
 
         .toggle-password {
             position: absolute;
-            right: 12px;
+            right: 6px;
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             background: none;
             border: none;
             color: #64748b;
             cursor: pointer;
-            font-size: 0.95rem;
-            padding: 4px;
+            font-size: 1rem;
+            border-radius: 8px;
         }
 
-        .toggle-password:hover {
+        .toggle-password:hover,
+        .toggle-password:active {
             color: #d4af37;
         }
 
+        /* 16px prevents automatic zoom on mobile browsers */
         .form-input {
             width: 100%;
-            padding: 13px 40px 13px 40px;
+            min-height: 48px;
+            padding: 12px 46px 12px 42px;
             background-color: #0b0f19;
             border: 1px solid #2a364f;
-            border-radius: 10px;
+            border-radius: 12px;
             color: #ffffff;
-            font-size: 0.95rem;
+            font-size: 16px;
             outline: none;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
@@ -132,15 +178,16 @@
 
         .btn-login {
             width: 100%;
+            min-height: 50px;
             padding: 14px;
             background: linear-gradient(135deg, #d4af37 0%, #b8975a 100%);
             color: #111726;
             border: none;
-            border-radius: 10px;
+            border-radius: 12px;
             font-size: 1rem;
             font-weight: 700;
             cursor: pointer;
-            margin-top: 10px;
+            margin-top: 6px;
             transition: transform 0.1s, opacity 0.2s;
         }
 
@@ -158,21 +205,51 @@
             cursor: not-allowed;
         }
 
-        .error-message {
+        .feedback-message {
             margin-top: 16px;
             padding: 12px;
-            background-color: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            color: #f87171;
-            border-radius: 8px;
-            font-size: 0.85rem;
+            border-radius: 10px;
+            font-size: 0.88rem;
             display: none;
         }
 
-        .footer-note {
-            margin-top: 20px;
-            font-size: 0.8rem;
-            color: #64748b;
+        .feedback-error {
+            background-color: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #f87171;
+        }
+
+        .feedback-success {
+            background-color: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #4ade80;
+        }
+
+        .register-link-container {
+            margin-top: 18px;
+            font-size: 0.85rem;
+            color: #94a3b8;
+        }
+
+        .switch-link-btn {
+            background: none;
+            border: none;
+            color: #d4af37;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                padding: 26px 20px;
+                border-radius: 18px;
+            }
+
+            .login-title {
+                font-size: 1.22rem;
+            }
         }
     </style>
 </head>
@@ -180,85 +257,217 @@
 
     <div class="login-card">
         <div class="login-header">
-            <div class="login-icon">
+            <div class="login-icon" id="authHeaderIcon">
                 <i class="fa-solid fa-user-shield"></i>
             </div>
-            <h1 class="login-title">System Login</h1>
-            <p class="login-subtitle">Events Management Dashboard</p>
+            <h1 class="login-title" id="authHeaderTitle">System Login</h1>
+            <p class="login-subtitle" id="authHeaderSubtitle">Events Management Dashboard</p>
         </div>
 
-        <form id="loginForm" autocomplete="off">
-            <div class="form-group">
-                <label for="username" class="form-label">Username</label>
-                <div class="input-wrapper">
-                    <i class="fa-solid fa-user input-icon"></i>
-                    <input 
-                        type="text" 
-                        id="username" 
-                        class="form-input" 
-                        placeholder="Enter username" 
-                        required 
-                        autofocus 
-                    />
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="password" class="form-label">Password</label>
-                <div class="input-wrapper">
-                    <i class="fa-solid fa-lock input-icon"></i>
-                    <input 
-                        type="password" 
-                        id="password" 
-                        class="form-input" 
-                        placeholder="Enter password" 
-                        required 
-                    />
-                    <button type="button" id="btnTogglePassword" class="toggle-password" aria-label="Show or hide password">
-                        <i class="fa-regular fa-eye"></i>
-                    </button>
-                </div>
-            </div>
-
-            <button type="submit" id="btnLoginSubmit" class="btn-login">
+        <!-- TAB SWITCHER: SIGN IN vs REGISTER ADMIN -->
+        <div class="auth-tabs" role="tablist">
+            <button type="button" id="tabSignIn" class="auth-tab-btn active" role="tab" aria-selected="true">
                 Sign In
             </button>
-        </form>
-
-        <div id="errorMsg" class="error-message"></div>
-
-        <div class="footer-note">
-            <p>Staff accounts are managed by the System Administrator.</p>
+            <button type="button" id="tabRegisterAdmin" class="auth-tab-btn" role="tab" aria-selected="false">
+                Register Admin
+            </button>
         </div>
+
+        <!-- PANEL 1: SIGN IN (ADMIN OR EMPLOYEE) -->
+        <div id="signInPanel" class="auth-panel">
+            <form id="loginForm" autocomplete="off">
+                <div class="form-group">
+                    <label for="username" class="form-label">Username</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-user input-icon"></i>
+                        <input 
+                            type="text" 
+                            id="username" 
+                            class="form-input" 
+                            placeholder="Enter username" 
+                            autocapitalize="none"
+                            autocorrect="off"
+                            required 
+                            autofocus 
+                        />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-lock input-icon"></i>
+                        <input 
+                            type="password" 
+                            id="password" 
+                            class="form-input" 
+                            placeholder="Enter password" 
+                            required 
+                        />
+                        <button type="button" class="toggle-password" data-target="password" aria-label="Show or hide password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnLoginSubmit" class="btn-login">
+                    Sign In
+                </button>
+            </form>
+
+            <div class="register-link-container">
+                <p>No Admin account yet? <button type="button" id="linkToRegister" class="switch-link-btn">Create Admin account</button></p>
+            </div>
+        </div>
+
+        <!-- PANEL 2: CREATE OWN ADMIN ACCOUNT -->
+        <div id="registerAdminPanel" class="auth-panel hidden">
+            <form id="adminRegForm" autocomplete="off">
+                <div class="form-group">
+                    <label for="regUsername" class="form-label">New Admin Username</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-user-shield input-icon"></i>
+                        <input 
+                            type="text" 
+                            id="regUsername" 
+                            class="form-input" 
+                            placeholder="Choose admin username" 
+                            autocapitalize="none"
+                            autocorrect="off"
+                            minlength="3"
+                            required 
+                        />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="regPassword" class="form-label">Password</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-lock input-icon"></i>
+                        <input 
+                            type="password" 
+                            id="regPassword" 
+                            class="form-input" 
+                            placeholder="Minimum 6 characters" 
+                            minlength="6"
+                            required 
+                        />
+                        <button type="button" class="toggle-password" data-target="regPassword" aria-label="Show or hide password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="regConfirmPassword" class="form-label">Confirm Password</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-key input-icon"></i>
+                        <input 
+                            type="password" 
+                            id="regConfirmPassword" 
+                            class="form-input" 
+                            placeholder="Re-enter password" 
+                            minlength="6"
+                            required 
+                        />
+                        <button type="button" class="toggle-password" data-target="regConfirmPassword" aria-label="Show or hide password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnRegSubmit" class="btn-login">
+                    Create Admin Account
+                </button>
+            </form>
+
+            <div class="register-link-container">
+                <p>Already have an account? <button type="button" id="linkToSignIn" class="switch-link-btn">Back to Sign In</button></p>
+            </div>
+        </div>
+
+        <div id="feedbackMsg" class="feedback-message"></div>
     </div>
 
     <script>
-        // Show/Hide Password Toggle
-        const passwordInput = document.getElementById('password');
-        const btnTogglePassword = document.getElementById('btnTogglePassword');
-        btnTogglePassword.addEventListener('click', () => {
-            const isHidden = passwordInput.type === 'password';
-            passwordInput.type = isHidden ? 'text' : 'password';
-            btnTogglePassword.innerHTML = isHidden
-                ? '<i class="fa-regular fa-eye-slash"></i>'
-                : '<i class="fa-regular fa-eye"></i>';
+        const tabSignIn = document.getElementById('tabSignIn');
+        const tabRegisterAdmin = document.getElementById('tabRegisterAdmin');
+        const signInPanel = document.getElementById('signInPanel');
+        const registerAdminPanel = document.getElementById('registerAdminPanel');
+        const feedbackMsg = document.getElementById('feedbackMsg');
+        const authHeaderIcon = document.getElementById('authHeaderIcon');
+        const authHeaderTitle = document.getElementById('authHeaderTitle');
+        const authHeaderSubtitle = document.getElementById('authHeaderSubtitle');
+
+        function clearFeedback() {
+            feedbackMsg.style.display = 'none';
+            feedbackMsg.className = 'feedback-message';
+            feedbackMsg.textContent = '';
+        }
+
+        function showFeedback(text, isSuccess = false) {
+            feedbackMsg.textContent = text;
+            feedbackMsg.className = 'feedback-message ' + (isSuccess ? 'feedback-success' : 'feedback-error');
+            feedbackMsg.style.display = 'block';
+        }
+
+        function switchAuthMode(mode) {
+            clearFeedback();
+            const isRegister = mode === 'register';
+
+            tabSignIn.classList.toggle('active', !isRegister);
+            tabSignIn.setAttribute('aria-selected', String(!isRegister));
+            tabRegisterAdmin.classList.toggle('active', isRegister);
+            tabRegisterAdmin.setAttribute('aria-selected', String(isRegister));
+
+            signInPanel.classList.toggle('hidden', isRegister);
+            registerAdminPanel.classList.toggle('hidden', !isRegister);
+
+            if (isRegister) {
+                authHeaderIcon.innerHTML = '<i class="fa-solid fa-user-plus"></i>';
+                authHeaderTitle.textContent = 'Admin Registration';
+                authHeaderSubtitle.textContent = 'Create your own Administrator account';
+                document.getElementById('regUsername')?.focus();
+            } else {
+                authHeaderIcon.innerHTML = '<i class="fa-solid fa-user-shield"></i>';
+                authHeaderTitle.textContent = 'System Login';
+                authHeaderSubtitle.textContent = 'Events Management Dashboard';
+                document.getElementById('username')?.focus();
+            }
+        }
+
+        tabSignIn.addEventListener('click', () => switchAuthMode('login'));
+        tabRegisterAdmin.addEventListener('click', () => switchAuthMode('register'));
+        document.getElementById('linkToRegister').addEventListener('click', () => switchAuthMode('register'));
+        document.getElementById('linkToSignIn').addEventListener('click', () => switchAuthMode('login'));
+
+        // Show/Hide Password Toggles for all password inputs
+        document.querySelectorAll('.toggle-password').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetInput = document.getElementById(btn.getAttribute('data-target'));
+                if (!targetInput) return;
+                const isHidden = targetInput.type === 'password';
+                targetInput.type = isHidden ? 'text' : 'password';
+                btn.innerHTML = isHidden
+                    ? '<i class="fa-regular fa-eye-slash"></i>'
+                    : '<i class="fa-regular fa-eye"></i>';
+            });
         });
 
+        // 1. Handle Sign In (Admin or Employee)
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
-            const usernameInput = document.getElementById('username');
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
             const btnSubmit = document.getElementById('btnLoginSubmit');
-            const errorMsg = document.getElementById('errorMsg');
-
-            const username = usernameInput.value.trim();
-            const password = passwordInput.value;
 
             if (!username || !password) return;
 
             btnSubmit.disabled = true;
             btnSubmit.textContent = 'Authenticating...';
-            errorMsg.style.display = 'none';
+            clearFeedback();
 
             try {
                 const response = await fetch('/api/login', {
@@ -274,17 +483,61 @@
                     localStorage.setItem('username', data.username || username);
                     window.location.replace('/index.html');
                 } else {
-                    errorMsg.textContent = data.error || 'Invalid username or password.';
-                    errorMsg.style.display = 'block';
+                    showFeedback(data.error || 'Invalid username or password.', false);
                     btnSubmit.disabled = false;
                     btnSubmit.textContent = 'Sign In';
                 }
             } catch (err) {
                 console.error('Login error:', err);
-                errorMsg.textContent = 'Network error. Please check your connection.';
-                errorMsg.style.display = 'block';
+                showFeedback('Network error. Please check your connection.', false);
                 btnSubmit.disabled = false;
                 btnSubmit.textContent = 'Sign In';
+            }
+        });
+
+        // 2. Handle Create Admin Account right on Login Page
+        document.getElementById('adminRegForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const username = document.getElementById('regUsername').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const confirmPassword = document.getElementById('regConfirmPassword').value;
+            const btnSubmit = document.getElementById('btnRegSubmit');
+
+            clearFeedback();
+
+            if (password !== confirmPassword) {
+                showFeedback('Passwords do not match.', false);
+                return;
+            }
+
+            btnSubmit.disabled = true;
+            btnSubmit.textContent = 'Creating Admin...';
+
+            try {
+                const response = await fetch('/api/auth/register-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    document.getElementById('adminRegForm').reset();
+                    switchAuthMode('login');
+                    document.getElementById('username').value = username;
+                    showFeedback(`${data.message} You can now sign in.`, true);
+                    document.getElementById('password').focus();
+                } else {
+                    showFeedback(data.error || 'Failed to create Admin account.', false);
+                }
+            } catch (err) {
+                console.error('Registration error:', err);
+                showFeedback('Network error. Please check your connection.', false);
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = 'Create Admin Account';
             }
         });
     </script>
