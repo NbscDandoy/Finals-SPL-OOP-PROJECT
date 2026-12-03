@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Event Management - Guest Management</title>
+    <!-- Auth Guard: Redirect to Login if not authenticated -->
+    <script>
+        if (!localStorage.getItem('userRole')) {
+            window.location.replace('/Login.html');
+        }
+    </script>
     <!-- Google Fonts & FontAwesome Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -534,53 +540,63 @@
     <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS, LIVE PH CLOCK & WORKSPACE PERSISTENCE -->
     <script>
         let activityLogsCache = [];
-        let phServerOffsetMs = 0;
 
         /* ==========================================
            1. REAL-TIME PHILIPPINE STANDARD TIME CLOCK
            ========================================== */
-        async function syncPhilippineTime() {
-            try {
-                const t0 = Date.now();
-                const res = await fetch('/api/ph-time');
-                const data = await res.json();
-                if (data.success && data.iso) {
-                    const t1 = Date.now();
-                    const serverNow = new Date(data.iso).getTime() + ((t1 - t0) / 2);
-                    phServerOffsetMs = serverNow - t1;
+        (function initPhilippineClock() {
+            let phServerOffsetMs = 0;
+
+            function renderPhilippineClock() {
+                const clockEl = document.getElementById('phClockText');
+                if (!clockEl) return;
+
+                try {
+                    const phNow = new Date(Date.now() + phServerOffsetMs);
+                    const datePart = phNow.toLocaleDateString('en-US', {
+                        timeZone: 'Asia/Manila',
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                    });
+                    const timePart = phNow.toLocaleTimeString('en-US', {
+                        timeZone: 'Asia/Manila',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: true
+                    });
+                    clockEl.textContent = `${datePart} • ${timePart} PST`;
+                } catch (e) {
+                    const utc = Date.now() + phServerOffsetMs + (new Date().getTimezoneOffset() * 60000);
+                    const pst = new Date(utc + (8 * 3600000));
+                    clockEl.textContent = `${pst.toLocaleDateString('en-US')} • ${pst.toLocaleTimeString('en-US')} PST`;
                 }
-            } catch (err) {
-                // Falls back cleanly to local device clock formatted in Asia/Manila
             }
-        }
 
-        function renderPhilippineClock() {
-            const clockEl = document.getElementById('phClockText');
-            if (!clockEl) return;
+            async function syncPhilippineTime() {
+                try {
+                    const t0 = Date.now();
+                    const res = await fetch('/api/ph-time');
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data.success && data.iso) {
+                        const t1 = Date.now();
+                        const serverNow = new Date(data.iso).getTime() + ((t1 - t0) / 2);
+                        phServerOffsetMs = serverNow - t1;
+                        renderPhilippineClock();
+                    }
+                } catch (err) {
+                    // Falls back cleanly to local device clock formatted in Asia/Manila
+                }
+            }
 
-            const phNow = new Date(Date.now() + phServerOffsetMs);
-            const datePart = phNow.toLocaleDateString('en-US', {
-                timeZone: 'Asia/Manila',
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric'
-            });
-            const timePart = phNow.toLocaleTimeString('en-US', {
-                timeZone: 'Asia/Manila',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: true
-            });
-
-            clockEl.textContent = `${datePart} • ${timePart} PST`;
-        }
-
-        syncPhilippineTime();
-        renderPhilippineClock();
-        setInterval(renderPhilippineClock, 1000);
-        setInterval(syncPhilippineTime, 60000);
+            renderPhilippineClock();
+            setInterval(renderPhilippineClock, 1000);
+            syncPhilippineTime();
+            setInterval(syncPhilippineTime, 60000);
+        })();
 
         /* ==========================================
            2. ADMIN WORKSPACE PERSISTENCE ACROSS LOGOUT
@@ -901,7 +917,7 @@
                         if (res.ok && data.success) {
                             closeEmpModal();
                             loadEmployeeAccounts();
-                            alert(`Employee account "${username}" created! They can now log in via login.html.`);
+                            alert(`Employee account "${username}" created! They can now log in via Login.html.`);
                         } else {
                             empFeedback.textContent = data.error || "Failed to create employee account.";
                             empFeedback.style.color = "#ef4444";
@@ -962,15 +978,14 @@
 
             if (btnLogout) {
                 btnLogout.addEventListener("click", () => {
-                    // Save current workspace filters and scroll position before logging out
                     saveWorkspaceFilters();
                     localStorage.setItem(WORKSPACE_SCROLL_KEY, String(window.scrollY || 0));
 
-                    // Remove ONLY authentication credentials so workspace & database state resume on next login
                     localStorage.removeItem("userRole");
                     localStorage.removeItem("username");
                     sessionStorage.removeItem("userRole");
                     sessionStorage.removeItem("username");
+                    window.location.href = "/Login.html";
                 });
             }
         });

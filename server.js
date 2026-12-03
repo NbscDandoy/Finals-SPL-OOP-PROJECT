@@ -75,10 +75,10 @@ let publicPath = possiblePublicPaths.find(p => fs.existsSync(path.join(p, 'regis
 
 // Serve Login page by default on the root URL (/)
 app.get('/', (req, res) => {
-    const candidates = ['login.html', 'Login.html', 'Login_2.html'];
+    const candidates = ['login.html', 'Login.html'];
     const found = candidates.map(f => path.join(publicPath, f)).find(p => fs.existsSync(p));
     if (found) return res.sendFile(found);
-    return res.redirect('/login.html');
+    return res.redirect('/Login.html');
 });
 
 app.use(express.static(publicPath));
@@ -216,7 +216,6 @@ function isPathInsideDir(targetPath, parentDir) {
 }
 
 function getLocalNetworkUrl(req, port) {
-    // Use the public domain when deployed on Render or behind a reverse proxy
     if (process.env.RENDER_EXTERNAL_URL) {
         return `${process.env.RENDER_EXTERNAL_URL}/register.html`;
     }
@@ -338,8 +337,8 @@ function triggerRealtimeUpdates() {
 /* ==========================================
    HTML PAGE ROUTES (LOGIN & REGISTRATION)
    ========================================== */
-app.get(['/login', '/login.html', '/Login.html', '/Login_2.html'], (req, res) => {
-    const candidates = ['login.html', 'Login.html', 'Login_2.html'];
+app.get(['/login', '/login.html', '/Login.html'], (req, res) => {
+    const candidates = ['login.html', 'Login.html'];
     const found = candidates.map(f => path.join(publicPath, f)).find(p => fs.existsSync(p));
     if (found) return res.sendFile(found);
     return res.status(404).send(`Login page not found in: ${publicPath}`);
