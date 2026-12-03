@@ -112,8 +112,60 @@
                         <!-- REAL-TIME PHILIPPINE STANDARD TIME (PST / Asia/Manila) CLOCK -->
                         <div id="phLiveClock" style="background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.45); color: #facc15; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-left: 8px; letter-spacing: 0.3px;" title="Philippine Standard Time (Asia/Manila)">
                             <i class="fa-regular fa-clock"></i>
-                            <span id="phClockText">Loading PH Time...</span>
+                            <span id="phClockText"></span>
                         </div>
+                        <script>
+                            (function () {
+                                let phServerOffsetMs = 0;
+                                const clockEl = document.getElementById('phClockText');
+
+                                function renderPhilippineClock() {
+                                    if (!clockEl) return;
+                                    try {
+                                        const phNow = new Date(Date.now() + phServerOffsetMs);
+                                        const datePart = phNow.toLocaleDateString('en-US', {
+                                            timeZone: 'Asia/Manila',
+                                            weekday: 'short',
+                                            month: 'short',
+                                            day: 'numeric',
+                                            year: 'numeric'
+                                        });
+                                        const timePart = phNow.toLocaleTimeString('en-US', {
+                                            timeZone: 'Asia/Manila',
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                            second: '2-digit',
+                                            hour12: true
+                                        });
+                                        clockEl.textContent = `${datePart} • ${timePart} PST`;
+                                    } catch (e) {
+                                        const utc = Date.now() + phServerOffsetMs + (new Date().getTimezoneOffset() * 60000);
+                                        const pst = new Date(utc + (8 * 3600000));
+                                        clockEl.textContent = `${pst.toLocaleDateString('en-US')} • ${pst.toLocaleTimeString('en-US')} PST`;
+                                    }
+                                }
+
+                                async function syncPhilippineTime() {
+                                    try {
+                                        const t0 = Date.now();
+                                        const res = await fetch('/api/ph-time');
+                                        if (!res.ok) return;
+                                        const data = await res.json();
+                                        if (data.success && data.iso) {
+                                            const t1 = Date.now();
+                                            const serverNow = new Date(data.iso).getTime() + ((t1 - t0) / 2);
+                                            phServerOffsetMs = serverNow - t1;
+                                            renderPhilippineClock();
+                                        }
+                                    } catch (err) {}
+                                }
+
+                                renderPhilippineClock();
+                                setInterval(renderPhilippineClock, 1000);
+                                syncPhilippineTime();
+                                setInterval(syncPhilippineTime, 60000);
+                            })();
+                        </script>
                     </div>
 
                     <div style="display: flex; align-items: center; gap: 16px;">
@@ -453,6 +505,43 @@
         </div>
     </div>
 
+    <!-- Edit Employee Account Modal (Admin Only) -->
+    <div id="editEmployeeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editEmployeeModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="editEmployeeModalTitle"><i class="fa-solid fa-user-pen"></i> Edit Employee Account</h2>
+                <button type="button" class="modal-close" id="btnCloseEditEmployeeModal" aria-label="Close Modal">&times;</button>
+            </div>
+            <form id="editEmployeeForm">
+                <input type="hidden" id="editEmpId" />
+                <div class="form-group">
+                    <label for="editEmpUsername">Employee Username</label>
+                    <input type="text" id="editEmpUsername" class="form-control" readonly style="opacity: 0.7; cursor: not-allowed;" />
+                </div>
+                <div class="form-group">
+                    <label for="editEmpRole">Account Role *</label>
+                    <select id="editEmpRole" class="form-control">
+                        <option value="user">Employee / Staff (Check-In &amp; Add Guest)</option>
+                        <option value="admin">Admin (Full Access)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="editEmpPassword">New Password (Leave blank to keep current)</label>
+                    <input type="password" id="editEmpPassword" class="form-control" minlength="6" placeholder="Enter new password (min. 6 chars)" />
+                </div>
+                <div class="form-group">
+                    <label for="editEmpConfirmPassword">Confirm New Password</label>
+                    <input type="password" id="editEmpConfirmPassword" class="form-control" minlength="6" placeholder="Re-enter new password" />
+                </div>
+                <div id="editEmployeeFeedback" style="margin-bottom: 12px; font-size: 0.9rem; display: none;"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" id="btnCancelEditEmployee">Cancel</button>
+                    <button type="submit" id="btnSubmitEditEmployee" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- System User Profile Modal (Edit Name & Role) -->
     <div id="userProfileModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="userProfileModalTitle">
         <div class="modal-content">
@@ -537,69 +626,12 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="app.js"></script>
 
-    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS, LIVE PH CLOCK & WORKSPACE PERSISTENCE -->
+    <!-- ACTIVITY LOGS, EMPLOYEE ACCOUNTS & WORKSPACE PERSISTENCE -->
     <script>
         let activityLogsCache = [];
 
         /* ==========================================
-           1. REAL-TIME PHILIPPINE STANDARD TIME CLOCK
-           ========================================== */
-        (function initPhilippineClock() {
-            let phServerOffsetMs = 0;
-
-            function renderPhilippineClock() {
-                const clockEl = document.getElementById('phClockText');
-                if (!clockEl) return;
-
-                try {
-                    const phNow = new Date(Date.now() + phServerOffsetMs);
-                    const datePart = phNow.toLocaleDateString('en-US', {
-                        timeZone: 'Asia/Manila',
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                    });
-                    const timePart = phNow.toLocaleTimeString('en-US', {
-                        timeZone: 'Asia/Manila',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: true
-                    });
-                    clockEl.textContent = `${datePart} • ${timePart} PST`;
-                } catch (e) {
-                    const utc = Date.now() + phServerOffsetMs + (new Date().getTimezoneOffset() * 60000);
-                    const pst = new Date(utc + (8 * 3600000));
-                    clockEl.textContent = `${pst.toLocaleDateString('en-US')} • ${pst.toLocaleTimeString('en-US')} PST`;
-                }
-            }
-
-            async function syncPhilippineTime() {
-                try {
-                    const t0 = Date.now();
-                    const res = await fetch('/api/ph-time');
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    if (data.success && data.iso) {
-                        const t1 = Date.now();
-                        const serverNow = new Date(data.iso).getTime() + ((t1 - t0) / 2);
-                        phServerOffsetMs = serverNow - t1;
-                        renderPhilippineClock();
-                    }
-                } catch (err) {
-                    // Falls back cleanly to local device clock formatted in Asia/Manila
-                }
-            }
-
-            renderPhilippineClock();
-            setInterval(renderPhilippineClock, 1000);
-            syncPhilippineTime();
-            setInterval(syncPhilippineTime, 60000);
-        })();
-
-        /* ==========================================
-           2. ADMIN WORKSPACE PERSISTENCE ACROSS LOGOUT
+           ADMIN WORKSPACE PERSISTENCE ACROSS LOGOUT
            ========================================== */
         const WORKSPACE_PANEL_KEY = 'ems_admin_active_panel';
         const WORKSPACE_SCROLL_KEY = 'ems_admin_scroll_y';
@@ -803,8 +835,9 @@
                     const roleBadge = u.role === "admin"
                         ? `<span class="badge badge-vip">ADMIN</span>`
                         : `<span class="badge badge-guest">EMPLOYEE</span>`;
+                    const editBtn = `<button type="button" class="btn btn-edit" onclick="openEditEmployeeModal(${u.id}, '${escapeLogHtml(u.username)}', '${escapeLogHtml(u.role)}')" title="Edit Password / Role"><i class="fa-solid fa-pen-to-square"></i></button>`;
                     const deleteBtn = isDefaultAdmin
-                        ? `<span style="font-size: 0.8rem; opacity: 0.6;">System Default</span>`
+                        ? ``
                         : `<button type="button" class="btn btn-delete" onclick="deleteEmployeeAccount(${u.id}, '${escapeLogHtml(u.username)}')" title="Delete Account"><i class="fa-solid fa-trash"></i></button>`;
 
                     return `
@@ -812,13 +845,31 @@
                             <td><strong>${escapeLogHtml(u.username)}</strong></td>
                             <td>${roleBadge}</td>
                             <td style="font-size: 0.85rem; opacity: 0.85;">${escapeLogHtml(u.created_at || "-")}</td>
-                            <td class="text-center">${deleteBtn}</td>
+                            <td class="text-center" style="display: flex; justify-content: center; gap: 6px;">${editBtn}${deleteBtn}</td>
                         </tr>
                     `;
                 }).join("");
             } catch (err) {
                 tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 24px; color: #ef4444;">Failed to load employee accounts.</td></tr>`;
             }
+        }
+
+        function openEditEmployeeModal(id, username, role) {
+            const modal = document.getElementById("editEmployeeModal");
+            const feedback = document.getElementById("editEmployeeFeedback");
+            const roleSelect = document.getElementById("editEmpRole");
+            if (!modal) return;
+
+            document.getElementById("editEmpId").value = id;
+            document.getElementById("editEmpUsername").value = username;
+            roleSelect.value = role || "user";
+            roleSelect.disabled = (username.toLowerCase() === "admin");
+            document.getElementById("editEmpPassword").value = "";
+            document.getElementById("editEmpConfirmPassword").value = "";
+            if (feedback) feedback.style.display = "none";
+
+            modal.classList.remove("hidden");
+            document.getElementById("editEmpPassword")?.focus();
         }
 
         async function deleteEmployeeAccount(id, username) {
@@ -930,6 +981,73 @@
                     } finally {
                         submitBtn.disabled = false;
                         submitBtn.textContent = "Create Account";
+                    }
+                });
+            }
+
+            // Edit Employee Modal controls
+            const editEmpModal = document.getElementById("editEmployeeModal");
+            const btnCloseEditEmpModal = document.getElementById("btnCloseEditEmployeeModal");
+            const btnCancelEditEmpModal = document.getElementById("btnCancelEditEmployee");
+            const editEmpForm = document.getElementById("editEmployeeForm");
+            const editEmpFeedback = document.getElementById("editEmployeeFeedback");
+
+            const closeEditEmpModal = () => {
+                if (editEmpModal) editEmpModal.classList.add("hidden");
+                if (editEmpForm) editEmpForm.reset();
+                if (editEmpFeedback) editEmpFeedback.style.display = "none";
+            };
+
+            if (btnCloseEditEmpModal) btnCloseEditEmpModal.addEventListener("click", closeEditEmpModal);
+            if (btnCancelEditEmpModal) btnCancelEditEmpModal.addEventListener("click", closeEditEmpModal);
+
+            if (editEmpForm) {
+                editEmpForm.addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const id = document.getElementById("editEmpId").value;
+                    const username = document.getElementById("editEmpUsername").value;
+                    const role = document.getElementById("editEmpRole").value;
+                    const password = document.getElementById("editEmpPassword").value;
+                    const confirmPassword = document.getElementById("editEmpConfirmPassword").value;
+                    const submitBtn = document.getElementById("btnSubmitEditEmployee");
+
+                    if (password && password !== confirmPassword) {
+                        editEmpFeedback.textContent = "New passwords do not match.";
+                        editEmpFeedback.style.color = "#ef4444";
+                        editEmpFeedback.style.display = "block";
+                        return;
+                    }
+
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = "Saving...";
+
+                    try {
+                        const res = await fetch(`/api/admin/users/${id}`, {
+                            method: "PUT",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "x-user-role": userRole
+                            },
+                            body: JSON.stringify({ role, password })
+                        });
+
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            closeEditEmpModal();
+                            loadEmployeeAccounts();
+                            alert(`Account "${username}" updated successfully!`);
+                        } else {
+                            editEmpFeedback.textContent = data.error || "Failed to update account.";
+                            editEmpFeedback.style.color = "#ef4444";
+                            editEmpFeedback.style.display = "block";
+                        }
+                    } catch (err) {
+                        editEmpFeedback.textContent = "Network error while updating account.";
+                        editEmpFeedback.style.color = "#ef4444";
+                        editEmpFeedback.style.display = "block";
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = "Save Changes";
                     }
                 });
             }

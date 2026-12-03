@@ -98,9 +98,24 @@
             font-size: 0.95rem;
         }
 
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            font-size: 0.95rem;
+            padding: 4px;
+        }
+
+        .toggle-password:hover {
+            color: #d4af37;
+        }
+
         .form-input {
             width: 100%;
-            padding: 13px 14px 13px 40px;
+            padding: 13px 40px 13px 40px;
             background-color: #0b0f19;
             border: 1px solid #2a364f;
             border-radius: 10px;
@@ -154,22 +169,10 @@
             display: none;
         }
 
-        .register-link-container {
+        .footer-note {
             margin-top: 20px;
-            font-size: 0.85rem;
-            color: #94a3b8;
-        }
-
-        .register-link {
-            color: #d4af37;
-            text-decoration: none;
-            font-weight: 600;
-            transition: color 0.2s;
-        }
-
-        .register-link:hover {
-            color: #b8975a;
-            text-decoration: underline;
+            font-size: 0.8rem;
+            color: #64748b;
         }
     </style>
 </head>
@@ -211,6 +214,9 @@
                         placeholder="Enter password" 
                         required 
                     />
+                    <button type="button" id="btnTogglePassword" class="toggle-password" aria-label="Show or hide password">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
                 </div>
             </div>
 
@@ -221,23 +227,32 @@
 
         <div id="errorMsg" class="error-message"></div>
 
-        <!-- Registration Link -->
-        <div class="register-link-container">
-            <p>Don't have an account? <a href="/registration.html" class="register-link">Register here</a></p>
+        <div class="footer-note">
+            <p>Staff accounts are managed by the System Administrator.</p>
         </div>
     </div>
 
-  <script>
+    <script>
+        // Show/Hide Password Toggle
+        const passwordInput = document.getElementById('password');
+        const btnTogglePassword = document.getElementById('btnTogglePassword');
+        btnTogglePassword.addEventListener('click', () => {
+            const isHidden = passwordInput.type === 'password';
+            passwordInput.type = isHidden ? 'text' : 'password';
+            btnTogglePassword.innerHTML = isHidden
+                ? '<i class="fa-regular fa-eye-slash"></i>'
+                : '<i class="fa-regular fa-eye"></i>';
+        });
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
             const usernameInput = document.getElementById('username');
-            const passwordInput = document.getElementById('password');
             const btnSubmit = document.getElementById('btnLoginSubmit');
             const errorMsg = document.getElementById('errorMsg');
 
             const username = usernameInput.value.trim();
-            const password = passwordInput.value.trim();
+            const password = passwordInput.value;
 
             if (!username || !password) return;
 
@@ -257,9 +272,9 @@
                 if (response.ok && data.success) {
                     localStorage.setItem('userRole', data.role);
                     localStorage.setItem('username', data.username || username);
-                    window.location.href = '/index.html';
+                    window.location.replace('/index.html');
                 } else {
-                    errorMsg.textContent = data.error || 'Invalid username or password';
+                    errorMsg.textContent = data.error || 'Invalid username or password.';
                     errorMsg.style.display = 'block';
                     btnSubmit.disabled = false;
                     btnSubmit.textContent = 'Sign In';

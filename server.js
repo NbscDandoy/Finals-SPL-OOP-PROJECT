@@ -410,6 +410,45 @@ app.post('/api/auth/register', async (req, res) => {
     }
 });
 
+// Update an employee account password or role (Admin Only)
+app.put('/api/admin/users/:id', async (req, res) => {
+    if (!isAdminRequest(req)) {
+        return res.status(403).json({ success: false, error: 'Unauthorized. Admin access required.' });
+    }
+
+    const { password, role } = req.body || {};
+
+    try {
+        const target = db.prepare('SELECT id, username, role FROM system_users WHERE id = ?').get([req.params.id]);
+        if (!target) {
+            return res.status(404).json({ success: false, error: 'User not found.' });
+        }
+
+        const newRole = (target.username.toLowerCase() === 'admin')
+            ? 'admin'
+            : ((String(role || target.role).toLowerCase() === 'admin') ? 'admin' : 'user');
+
+        if (password && password.trim() !== '') {
+            if (password.trim().length < 6) {
+                return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
+            }
+            const hashedPassword = await bcrypt.hash(password.trim(), 10);
+            db.prepare('UPDATE system_users SET password = ?, role = ? WHERE id = ?')
+              .run([hashedPassword, newRole, req.params.id]);
+            logActivity('Admin', `Updated password and role (${newRole}) for account: ${target.username}`);
+        } else {
+            db.prepare('UPDATE system_users SET role = ? WHERE id = ?')
+              .run([newRole, req.params.id]);
+            logActivity('Admin', `Updated role (${newRole}) for account: ${target.username}`);
+        }
+
+        return res.json({ success: true, message: `Account '${target.username}' updated successfully!` });
+    } catch (err) {
+        console.error('Update user error:', err.message);
+        return res.status(500).json({ success: false, error: 'Server error while updating account.' });
+    }
+});
+
 // Delete an employee account (Admin Only)
 app.delete('/api/admin/users/:id', (req, res) => {
     if (!isAdminRequest(req)) {
@@ -433,7 +472,7 @@ app.delete('/api/admin/users/:id', (req, res) => {
     }
 });
 
-// Login System User or Admin
+// Login System User or Admin (Case-Insensitive Username)
 app.post('/api/login', async (req, res) => {
     const { username, password } = req.body || {};
 
@@ -442,7 +481,8 @@ app.post('/api/login', async (req, res) => {
     }
 
     try {
-        const user = db.prepare('SELECT * FROM system_users WHERE username = ?').get([username.trim()]);
+        const cleanUser = username.trim();
+        const user = db.prepare('SELECT * FROM system_users WHERE LOWER(username) = LOWER(?)').get([cleanUser]);
         if (!user) {
             return res.status(401).json({ success: false, error: 'Invalid username or password.' });
         }
