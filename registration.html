@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registration Restricted - Events Management</title>
+    <title>Admin & Staff Registration - Events Management</title>
     <!-- Google Fonts & FontAwesome -->
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -30,14 +30,14 @@
             background-color: #151c2c;
             border: 1px solid rgba(212, 175, 55, 0.3);
             border-radius: 20px;
-            padding: 40px 32px;
+            padding: 36px 32px;
             width: 100%;
             max-width: 450px;
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
-            text-align: center;
         }
 
         .register-header {
+            text-align: center;
             margin-bottom: 24px;
         }
 
@@ -70,15 +70,61 @@
             margin-top: 6px;
         }
 
-        .notice-box {
-            background-color: rgba(212, 175, 55, 0.08);
-            border: 1px solid rgba(212, 175, 55, 0.25);
-            border-radius: 12px;
-            padding: 18px;
-            margin-bottom: 24px;
-            font-size: 0.9rem;
-            line-height: 1.55;
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
             color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 14px;
+            background-color: #0d1320;
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            border-radius: 10px;
+            color: #f8fafc;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-control:focus {
+            border-color: #d4af37;
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+        }
+
+        .form-control option {
+            background-color: #151c2c;
+            color: #f8fafc;
+        }
+
+        .status-msg {
+            display: none;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            margin-bottom: 16px;
+            line-height: 1.4;
+        }
+
+        .status-msg.error {
+            display: block;
+            background-color: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+        }
+
+        .status-msg.success {
+            display: block;
+            background-color: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            color: #86efac;
         }
 
         .btn-action {
@@ -91,9 +137,11 @@
             border-radius: 10px;
             font-size: 1rem;
             font-weight: 700;
+            text-align: center;
             text-decoration: none;
             cursor: pointer;
             transition: transform 0.1s, opacity 0.2s;
+            margin-top: 4px;
         }
 
         .btn-action:hover {
@@ -104,20 +152,29 @@
             transform: scale(0.98);
         }
 
-        .guest-link-container {
-            margin-top: 20px;
-            font-size: 0.85rem;
-            color: #94a3b8;
+        .btn-action:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
 
-        .guest-link {
+        .links-footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .gold-link {
             color: #d4af37;
             text-decoration: none;
             font-weight: 600;
             transition: color 0.2s;
         }
 
-        .guest-link:hover {
+        .gold-link:hover {
             color: #b8975a;
             text-decoration: underline;
         }
@@ -128,24 +185,123 @@
     <div class="register-card">
         <div class="register-header">
             <div class="register-icon">
-                <i class="fa-solid fa-user-lock"></i>
+                <i class="fa-solid fa-user-shield"></i>
             </div>
-            <h1 class="register-title">Admin-Only Registration</h1>
-            <p class="register-subtitle">Public employee account creation is disabled</p>
+            <h1 class="register-title">Admin Registration</h1>
+            <p class="register-subtitle">Create a new Admin or Staff system account</p>
         </div>
 
-        <div class="notice-box">
-            Employee and staff accounts can only be created by a System Administrator inside the dashboard under <strong>Employee Accounts</strong>. Please request your login credentials from your Admin.
-        </div>
+        <div id="statusMsg" class="status-msg"></div>
 
-        <a href="/login.html" class="btn-action">
-            <i class="fa-solid fa-right-to-bracket"></i> Go to Staff Login
-        </a>
+        <form id="adminRegisterForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" class="form-control" placeholder="Enter username" required autocomplete="off">
+            </div>
 
-        <div class="guest-link-container">
-            <p>Attending as an event guest? <a href="/register.html" class="guest-link">Guest Self Check-In</a></p>
+            <div class="form-group">
+                <label for="role">Account Role</label>
+                <select id="role" class="form-control">
+                    <option value="admin" selected>Admin (Full Access)</option>
+                    <option value="user">Employee / Staff (Check-In Access)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" class="form-control" placeholder="Create password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="adminSecret">Admin Authorization Key</label>
+                <input type="password" id="adminSecret" class="form-control" placeholder="Enter Admin Registration Key" required>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn-action">
+                <i class="fa-solid fa-user-plus"></i> Register Account
+            </button>
+        </form>
+
+        <div class="links-footer">
+            <p>Already have an account? <a href="/login.html" class="gold-link">Sign In Here</a></p>
+            <p>Attending as an event guest? <a href="/register.html" class="gold-link">Guest Self Check-In</a></p>
         </div>
     </div>
+
+    <script>
+        const form = document.getElementById('adminRegisterForm');
+        const statusMsg = document.getElementById('statusMsg');
+        const submitBtn = document.getElementById('submitBtn');
+
+        function showMessage(text, type) {
+            statusMsg.textContent = text;
+            statusMsg.className = `status-msg ${type}`;
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const username = document.getElementById('username').value.trim();
+            const role = document.getElementById('role').value;
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const adminSecret = document.getElementById('adminSecret').value.trim();
+
+            if (!username || !password) {
+                return showMessage('Please enter both username and password.', 'error');
+            }
+
+            if (password.length < 4) {
+                return showMessage('Password must be at least 4 characters long.', 'error');
+            }
+
+            if (password !== confirmPassword) {
+                return showMessage('Passwords do not match.', 'error');
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Registering...';
+
+            try {
+                const currentRole = localStorage.getItem('userRole') || sessionStorage.getItem('userRole') || '';
+                const response = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-role': currentRole
+                    },
+                    body: JSON.stringify({
+                        username,
+                        role,
+                        password,
+                        adminSecret
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage(data.message || 'Account registered! Redirecting to login...', 'success');
+                    form.reset();
+                    setTimeout(() => {
+                        window.location.href = '/login.html';
+                    }, 1500);
+                } else {
+                    showMessage(data.error || 'Registration failed.', 'error');
+                }
+            } catch (err) {
+                showMessage('Network error. Please try again.', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Register Account';
+            }
+        });
+    </script>
 
 </body>
 </html>
